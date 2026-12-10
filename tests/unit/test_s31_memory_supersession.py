@@ -4,6 +4,7 @@ import pytest
 
 from sam_ambient.core.memory import MemoryError, MemoryStore
 from sam_ambient.core.memory.retrieval import LexicalMemoryRetriever, serialize_context
+from sam_ambient.core.memory.store import SCHEMA_VERSION
 from scripts.evaluate_memory_retrieval import evaluate
 
 
@@ -97,13 +98,15 @@ def test_schema_one_database_migrates_without_losing_owner_or_claim(tmp_path):
     store = MemoryStore(path)
     item = claim(store, "Existing reviewed claim")
     with sqlite3.connect(path) as db:
+        db.execute("DROP TABLE memory_disputes")
         db.execute("ALTER TABLE memories DROP COLUMN superseded_by")
         db.execute("ALTER TABLE memories DROP COLUMN superseded_at")
         db.execute("PRAGMA user_version=1")
     reopened = MemoryStore(path)
     assert reopened.owner_id == store.owner_id and reopened.get(store.owner_id, item.id) == item
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+        assert db.execute("SELECT COUNT(*) FROM memory_disputes").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("split", ["development", "held_out"])

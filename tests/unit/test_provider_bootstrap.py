@@ -125,7 +125,7 @@ def test_stopped_lms_starts_and_loads_existing_preferred_model(monkeypatch):
         assert "--ttl" in commands[1]
         assert service.started_by_sam and service.models == ["previous"]
         assert owned == []  # Shared LM daemon/server is not a privately owned child.
-        assert "eligible" in service.detail
+        assert "manage server shutdown in LM Studio" in service.detail
 
     asyncio.run(scenario())
 

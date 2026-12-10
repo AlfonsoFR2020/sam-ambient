@@ -174,7 +174,7 @@ def test_lms_headless_custom_port_and_stopped_actionable_status(monkeypatch):
     result = asyncio.run(discovery.discover_local())
     lm = result.services[1]
     assert lm.endpoint == "http://127.0.0.1:1240/v1" and lm.daemon_running
-    assert "Sam can start it after a model is selected" in lm.detail
+    assert "Check its local server and port, then Rescan" in lm.detail
     assert sorted(calls) == ["daemon", "server"]  # No ps/ls/load/start commands.
 
 
@@ -232,7 +232,11 @@ def test_native_lm_probe_preserves_cli_inventory_when_serving_inventory_is_empty
 def test_lm_installed_inventory_is_independent_from_served_models(monkeypatch):
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.setattr(discovery, "find_lms", lambda: "lms")
-    monkeypatch.setattr(discovery, "lms_status", AsyncMock(return_value={}))
+
+    async def status(_executable, subject):
+        return {"status": "running"} if subject == "daemon" else {"running": True, "port": 1234}
+
+    monkeypatch.setattr(discovery, "lms_status", status)
     monkeypatch.setattr(
         discovery,
         "lms_models",

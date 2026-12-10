@@ -146,7 +146,7 @@ def test_supersession_while_waiting_to_persist_cannot_publish_a_retired_completi
                 pause = False
                 entered.set()
                 await release.wait()
-            await remember(session, turn, role, text)
+            return await remember(session, turn, role, text)
 
         monkeypatch.setattr(runtime, "_remember_conversation_message", gated)
         try:

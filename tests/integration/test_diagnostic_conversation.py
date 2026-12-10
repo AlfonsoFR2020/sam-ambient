@@ -99,10 +99,10 @@ class PacedOutput(_FakeOutput):
         async for _frame in frames:
             cancellation.raise_if_cancelled()
             self.frames += 1
-            self.started.set()
-            await asyncio.sleep(self.delay)
             if on_frame is not None:
                 await on_frame(_frame)
+            self.started.set()
+            await asyncio.sleep(self.delay)
 
 
 async def until(predicate):

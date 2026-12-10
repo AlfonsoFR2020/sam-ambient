@@ -81,6 +81,7 @@ def test_real_windows_process_boundary(tmp_path, mode):
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+            start_new_session=os.name != "nt",
         )
         managed = SubprocessManagedProcess(process, instance_id=instance)
         try:

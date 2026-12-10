@@ -130,9 +130,9 @@ def test_public_landing_page_preserves_release_and_attribution_boundaries():
     assert "Original Sam material is licensed under the Apache License, Version 2.0." in text
     assert 'src="sam-logo.png"' in text
     assert "--branch v0.2.5" in text
-    assert "**Released · v0.2.5**" in text and "**Unreleased · local S10 candidate**" in text
-    assert "No next version, merge or release is selected." in text
-    assert "not merged into protected" in text
+    assert "**Released · v0.2.5**" in text and "**Release candidate · v0.3.0**" in text
+    assert "experimental Windows-first prerelease" in text
+    assert "a Python wheel and checksums after acceptance" in text
     assert "**Future**" in text
     assert "principal\nvalidated development/runtime path" in text
     assert "0.2.3" not in text and "remaining hosted Ubuntu" not in text

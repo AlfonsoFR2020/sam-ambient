@@ -19,6 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Prepare the stock Edge sandbox on Ubuntu
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sandbox=/opt/microsoft/msedge/msedge-sandbox
+          dpkg-query -S "$sandbox" | grep -F 'microsoft-edge-stable: '
+          test -f "$sandbox" && test ! -L "$sandbox"
+          test "$(stat -c %u "$sandbox")" = 0
+          sudo chmod 4755 "$sandbox"
+
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
@@ -54,7 +64,14 @@ jobs:
         run: uv run python scripts/check_frontend_assets.py
 
       - name: Python tests
-        run: uv run pytest
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($IsLinux) {
+            xvfb-run --auto-servernum uv run pytest
+          } else {
+            uv run pytest
+          }
 
       - name: Verify source version consistency
         run: uv run python scripts/check_release.py
