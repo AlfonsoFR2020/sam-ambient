@@ -119,6 +119,34 @@ jobs:
           & $sam --version
           & $python -c "import importlib.metadata as m; from sam_ambient import __version__; assert m.version('sam-ambient') == __version__"
 
+      - name: Record verified Windows distribution
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = (Get-Content -Raw ui/package.json | ConvertFrom-Json).version
+          $files = @(
+            "sam_ambient-$version-py3-none-any.whl"
+            "sam_ambient-$version.tar.gz"
+          )
+          $files | ForEach-Object {
+            $digest = (Get-FileHash -LiteralPath (Join-Path dist $_) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$digest  $_"
+          } | Set-Content -LiteralPath "dist/SHA256SUMS-$version.txt" -Encoding utf8NoBOM
+          uv run --locked python scripts/check_frontend_assets.py --output dist/frontend-receipt.json
+
+      - name: Retain verified Windows distribution
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sam-python-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256SUMS-*.txt
+            dist/frontend-receipt.json
+
   native-shell:
     name: Native package (Windows)
     runs-on: windows-latest

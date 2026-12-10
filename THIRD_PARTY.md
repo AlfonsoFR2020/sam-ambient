@@ -19,7 +19,7 @@ Versions are pinned by `uv.lock` or `ui/pnpm-lock.yaml` where applicable.
 | CFFI | 2.1.1 | MIT-0 | https://github.com/python-cffi/cffi | sounddevice native binding | Transitive runtime dependency | Retain MIT-0 notice |
 | pycparser | 3.0 | BSD-3-Clause | https://github.com/eliben/pycparser | CFFI parser support | Transitive runtime dependency | Retain BSD notice |
 | AnyIO | 4.14.2 | MIT | https://github.com/agronholm/anyio | HTTPX async compatibility | Transitive runtime dependency | MIT notice |
-| certifi | 2026.7.22 | MPL-2.0 | https://github.com/certifi/python-certifi | HTTPS CA bundle | Transitive runtime dependency | Include MPL-2.0 notice and source URL when redistributed; modifications remain MPL-2.0 |
+| certifi | 2026.10.18 | MPL-2.0 | https://github.com/certifi/python-certifi | HTTPS CA bundle | Runtime dependency with an explicit security floor | Include MPL-2.0 notice and source URL when redistributed; modifications remain MPL-2.0 |
 | h11 | 0.16.0 | MIT | https://github.com/python-hyper/h11 | HTTP/1.1 protocol for HTTP Core | Transitive runtime dependency | MIT notice |
 | HTTP Core | 1.0.9 | BSD-3-Clause | https://github.com/encode/httpcore | HTTPX transport/pooling | Transitive runtime dependency | Retain BSD notice |
 | idna | 3.19 | BSD-3-Clause | https://github.com/kjd/idna | Internationalized domain names | Transitive runtime dependency | Retain BSD notice |
@@ -27,7 +27,8 @@ Versions are pinned by `uv.lock` or `ui/pnpm-lock.yaml` where applicable.
 | Hatchling | >=1.27,<2 | MIT | https://github.com/pypa/hatch | Python package builds | Build-time dependency | MIT notice |
 | cx_Freeze / freeze-core | 8.7.0 / 0.7.5 | PSF-2.0 / PSF-derived | https://github.com/marcelotduarte/cx_Freeze | Directory-based self-contained Python companion | Build-only packager; freeze-core startup code is incorporated | Packager embeds the freeze-core license; companion also carries runtime dependency licenses |
 | Microsoft Visual C++ Redistributable runtime | 14.44.35211.0 | Microsoft redistributable terms | https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist | Self-contained CPython/native-extension runtime on Windows | Signed Microsoft redistributable DLLs extracted by cx_Freeze; no build tools included | Preserve the extracted Microsoft license files |
-| setuptools | 83.0.0 | MIT | https://github.com/pypa/setuptools | cx_Freeze packaging support | Transitive package-group dependency; excluded from frozen runtime | Retain MIT notice if redistributed |
+| setuptools | 84.1.0 | MIT | https://github.com/pypa/setuptools | cx_Freeze packaging support | Transitive package-group dependency; excluded from frozen runtime | Retain MIT notice if redistributed |
+| filelock | 4.3.0 | MIT | https://github.com/tox-dev/filelock | cx_Freeze packaging locks | Transitive package-group dependency | Retain MIT notice if redistributed |
 | pytest | 9.0.3 | MIT | https://github.com/pytest-dev/pytest | Test runner | Development dependency | MIT notice |
 | Ruff | 0.16.5 | MIT | https://github.com/astral-sh/ruff | Lint and formatting | Development dependency | MIT notice |
 | pywebrtc-audio | 0.2.0 | Apache-2.0 wrapper; bundled permissive WebRTC/FFT/Abseil/JsonCpp/rnnoise/PFFFT notices | https://github.com/strands-labs/pywebrtc-audio | Offline AEC3 falsification only | Optional `aec-prototype` development group, not runtime or release contents | Preserve complete wheel LICENSE/NOTICE if later redistributed; see docs/AEC_PROTOTYPE_2026-09-30.md |
@@ -53,7 +54,7 @@ Versions are pinned by `uv.lock` or `ui/pnpm-lock.yaml` where applicable.
 | Tauri single-instance plugin | 2.4.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Focus the existing native Sam window before another runtime starts | Rust native-shell dependency | Retain selected upstream notices |
 | @tauri-apps/api / CLI | 2.11.1 / 2.11.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Fixed close coordination and native development/build tooling | Frontend runtime / development dependencies | Retain selected upstream notices when redistributed |
 | NSIS | 3.11 | zlib/libpng plus separately licensed bundled compression modules | https://nsis.sourceforge.io/License | Per-user Windows installer assembly | Tauri-managed build tool; generated installer only, not an installed runtime dependency | Preserve applicable upstream license terms; no Sam modification to NSIS |
-| Vite / React plugin | 7.3.6 / 5.0.2 | MIT | https://vite.dev/ | Frontend development and production build | Development dependencies | Retain MIT notices |
+| Vite / React plugin | 7.3.7 / 5.0.2 | MIT | https://vite.dev/ | Frontend development and production build | Development dependencies | Retain MIT notices |
 | source-map-js | 1.2.2 | BSD-3-Clause | https://github.com/7rulnik/source-map-js | PostCSS source-map handling | Transitive frontend build dependency; not static runtime | Retain BSD notice if redistributed |
 | TypeScript | 5.9.2 | Apache-2.0 | https://www.typescriptlang.org/ | Typed frontend compilation | Development dependency | Retain Apache-2.0 notice |
 | Vitest | 4.1.11 | MIT | https://vitest.dev/ | Deterministic frontend tests | Development dependency | Retain MIT notice |
