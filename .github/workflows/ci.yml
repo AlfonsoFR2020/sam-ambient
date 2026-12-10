@@ -4,12 +4,18 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      package_only:
+        description: Build and verify the Windows source and Python distribution
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   quality:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_only }}
     name: Quality (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -87,10 +93,11 @@ jobs:
     name: Package smoke (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     needs: quality
+    if: ${{ !cancelled() && (needs.quality.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.package_only && needs.quality.result == 'skipped')) }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.package_only) && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -165,6 +172,7 @@ jobs:
             dist/frontend-receipt.json
 
   native-shell:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_only }}
     name: Native package (Windows)
     runs-on: windows-latest
     steps:
