@@ -79,14 +79,7 @@ Sam is an experiment toward that kind of computer: one in which interaction is
 centered on **goals, conversation, context, and dynamically generated
 interfaces**, rather than on manually traversing fixed software structures.
 
-**Status:** **Sam 0.2.3 alpha pre-release is published.** Windows is
-the currently validated local-provider and native development path. Full Linux compatibility is
-deferred to the dedicated 0.3.0 Linux review; the remaining hosted Ubuntu Python-test
-failure is a known non-blocker under the current Windows-first alpha policy.
-Signing and antivirus review remain public-installer gates. The release notes
-state the accepted real-provider, physical-voice and visual validation limits.
-Text interaction is the recommended, most reliable
-0.2.3 alpha mode; voice input remains experimental.
+**Historical v0.2.3 release context.** The original alpha's validation limits are recorded in the historical release notes. The current published prerelease and installation instructions are listed above.
 The development line opens an isolated Sam app window with installed Edge/Chrome/
 Chromium through Playwright's private pipes (no browser download). Only this
 owner window or a native shell using bundled trusted assets can authenticate; normal
