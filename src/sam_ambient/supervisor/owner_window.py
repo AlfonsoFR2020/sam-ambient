@@ -96,6 +96,7 @@ class OwnerWindow:
                     "LOCALAPPDATA",
                     "APPDATA",
                     "DISPLAY",
+                    "XAUTHORITY",
                     "WAYLAND_DISPLAY",
                     "XDG_RUNTIME_DIR",
                 }
