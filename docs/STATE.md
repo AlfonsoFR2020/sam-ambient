@@ -1,19 +1,12 @@
-# Source preview state
+# Implementation and release state
 
-The published v0.2.5 release remains separate. This application source preview includes later
-conversation, settings, provider, Memory, workspace and appearance changes. The served frontend
-must be regenerated from these source inputs before testing or packaging this preview.
-Existing local tests do not establish native, provider, browser, speech or visual acceptance.
+[Sam v0.3.0](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0) is the latest published experimental Windows-first prerelease.
+The tag targets `e74a1ede2c4cd2bef7f82358f36efa21885fa265`. The [exact Windows Package smoke](https://github.com/AlfonsoFR2020/sam-ambient/actions/runs/48608977772) passed.
+The complete hosted quality matrix did not pass. See [the backlog](BACKLOG.md)
+for the remaining validation. Public development changes after the tag are
+separate from the published artifacts.
 
-The independent acceptance order starts with the canonical build, genuine bilingual inference
-and exact History/SQLite restart, then the authenticated owner window, speech and temporal RTX
-comparisons. See the [roadmap](ROADMAP.md), [backlog](BACKLOG.md), [owner requirements](OWNER_REQUIREMENTS.md)
-and [release checklist](RELEASE_CHECKLIST.md).
-
-## Current visual and interface source
-
-The source includes the opt-in Suspended films preview and a High WebGL particle optics comparison. The default is Living Surface. This scratch source requires its own canonical frontend build and distribution checks. Use disposable profiles for technical acceptance.
-
-## v0.3.0 candidate state
-
-This reviewed source requires its own canonical frontend build, Windows acceptance and package verification. The approved experimental scope is source, wheel, source distribution and checksums. Published v0.2.5 remains separate.
+Living Surface is the default. To try the lifted membrane, open
+**Controls → Appearance → Living Surface preview → Suspended films (experiment)**.
+The selection is opt-in. Mist requires High quality. The experiment may be easy
+to miss when using the default appearance.

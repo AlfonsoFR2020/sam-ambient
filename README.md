@@ -11,12 +11,21 @@ presence, replaceable language and speech models, and capabilities governed by
 trusted code. Its longer-term ambition is an AI-native interface to computing,
 with the owner retaining control over data, actions and software changes.
 
-**Published: [v0.2.5 experimental source/Python alpha](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.2.5).**
-The release contains a Python wheel, source archive and checksums. There is no
-public Windows installer or signed native distribution. Windows is the principal
-validated development/runtime path. Linux remains an important target: v0.2.5
-passed its hosted Linux Python/package checks, while Linux desktop and physical
-voice acceptance remain open. See the [release scope](docs/RELEASE_NOTES_0.2.5.md).
+**Latest published prerelease: [Sam v0.3.0](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0).**
+This Windows-first experimental release includes a Python wheel, source archive
+and SHA-256 checksums. Download the wheel and verify it against the checksum file.
+Use Python 3.12+ and installed Edge or Chrome. In PowerShell, from the download directory:
+
+```powershell
+py -3.12 -m venv .sam-venv
+& ".\.sam-venv\Scripts\python.exe" -m pip install ".\sam_ambient-0.3.0-py3-none-any.whl"
+& ".\.sam-venv\Scripts\sam-ambient.exe" --no-voice --no-tts
+```
+
+Typed replies require a healthy installed local provider and a loaded chat model.
+Before opening an existing Memory database, prepare a verified backup and rollback
+copy. No native installer is offered.
+
 
 ## What makes Sam different
 
@@ -55,34 +64,16 @@ The diagrams explain shared trust boundaries. The [current state](docs/STATE.md)
 | Line | What it means |
 | --- | --- |
 | **Released · v0.2.5** | The published Python/source alpha: living pigment and six swept film sheets, authenticated owner window, local-provider management, conversation/cancellation foundations, reviewed Memory, bounded Agency and diagnostics. Voice input is experimental; typed use is the safest starting point. |
-| **Release candidate · v0.3.0** | Source for an experimental Windows-first prerelease. It will ship source, a Python wheel and checksums after acceptance. See the [candidate notes](CHANGELOG.md#v030-experimental-candidate) and [setup and upgrade guidance](docs/GETTING_STARTED.md#v030-source-candidate). |
+| **Published prerelease · v0.3.0** | Windows-first source, wheel, sdist and checksums. See the [release](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0) and [setup and upgrade guidance](docs/GETTING_STARTED.md). |
 | **Future** | Broader desktop agency, generative interfaces, expanded OS integration and controlled self-modification are roadmap ambitions, not completed product capabilities. |
 
 Natural bilingual recognition, interruption, echo and experimental visual quality retain separate acceptance gates. [Roadmap](docs/ROADMAP.md) · [Known work](docs/BACKLOG.md)
 
-## Try the published alpha on Windows
+<a id="try-the-published-alpha-on-windows"></a>
 
-Use Python 3.12+, [uv](https://docs.astral.sh/uv/), Git and an installed Edge or
-Chrome browser for Sam's isolated source application window. A local chat model
-is required for answers; [LM Studio](https://lmstudio.ai/) is the principal
-validated provider. Download a suitable chat/instruct model yourself, then follow
-the [provider setup](docs/GETTING_STARTED.md#install-load-and-serve-a-model-with-lm-studio). No model is
-bundled or downloaded automatically.
+## Try the published prerelease on Windows
 
-Pin the release rather than an unreleased development checkout:
-
-```powershell
-git clone --branch v0.2.5 https://github.com/AlfonsoFR2020/sam-ambient.git
-cd sam-ambient
-uv sync --locked
-& ".\Start Sam.cmd" --no-voice --no-tts
-```
-
-This starts with typed interaction and speech disabled. The launcher uses the
-prepared environment; it does not install dependencies. In **Controls →
-Conversation**, use **Text request**. Check the selected model's actual readiness
-before expecting an answer. Sam can prepare an installed, owner-selected local
-model, and asks for a choice when several models are viable.
+Follow the wheel installation above or the [v0.3.0 source and upgrade instructions](docs/GETTING_STARTED.md).
 
 Sam opens a dedicated authenticated owner window. A localhost URL or ordinary
 browser tab does not grant command authority. Closing that window stops Sam;

@@ -1,14 +1,17 @@
-# Application source preview backlog
+# Post-release backlog
 
 ## Active acceptance queue
 
-1. Rebuild the frontend and verify source-to-artifact provenance. Exercise genuine multi-turn
-   English and Castilian Spanish inference and compare exact History/SQLite entries after restart.
-2. Verify authenticated quit and use the actual owner window for settings, workspace and Memory.
-   Compare document fullscreen, native window bounds and compact layout separately.
-3. Verify physical recognition and speech, and compare the standard appearance and opt-in
-   experimental preview across complete morphology events. Keep Living Surface as the default.
-4. Verify the outgoing source, its dependencies, license notices, generated artifacts and
-   newly reachable Git and LFS objects before making a publication decision.
+- Hosted coverage remains open. On the preceding candidate, Ubuntu Quality
+  reported 1,407 passed, 10 failed and 66 skipped. Two failures were interface
+  assertions and eight were address-in-use errors. Native packaging failed because
+  the compiled static directory was missing.
+- Validate genuine English and Castilian Spanish continuity, exact History and
+  SQLite persistence across restart, and genuine reviewed recommendation quality.
+  English was demonstrated. Spanish recall failed on the tested Gemma model.
+- Physical speech, genuine semantic embeddings, native clipboard, public HTTPS,
+  native packaging and further visual calibration remain open.
+- Review film visibility and preview discoverability. Keep Living Surface as the
+  default and retain the opt-in Suspended films treatment.
 
 The [owner requirements register](OWNER_REQUIREMENTS.md) preserves stable requirement identities.

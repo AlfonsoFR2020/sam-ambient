@@ -1,18 +1,17 @@
 # Using Sam
 
-Install and start the published v0.2.5 source alpha using the [Windows quick start](../README.md#try-the-published-alpha-on-windows). The private guide describes unreleased controls and the current build provenance. [Current status](STATE.md)
+Install the [published v0.3.0 prerelease](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0) using the
+[setup guide](GETTING_STARTED.md). Preserve a verified pre-upgrade snapshot before
+opening older Memory with schema 3.
 
 ## Current private development guide
 
-### v0.3.0 candidate use
+The following instructions also cover features and experiments on the development line.
 
-Use a verified v0.3.0 frontend with v0.3.0 source or its verified wheel. An older
-frontend can still be present during source-only preparation. Use a disposable
-profile for acceptance and preserve a pre-upgrade snapshot before opening older
-Memory in a schema-3 build. [Candidate setup](GETTING_STARTED.md#v030-source-candidate)
-
-The **Living Surface preview** selector includes Ordinary Living Surface,
-Thin membrane, Living atmosphere, Rooted films, Seamed films and Suspended films.
+Living Surface is the default. To try the lifted membrane, open
+**Controls → Appearance → Living Surface preview → Suspended films (experiment)**.
+The selection is opt-in. Mist requires High quality. The experiment may be easy
+to miss when using the default appearance.
 The experimental particle visibility control applies in High WebGL and resets
 on reload. **Reduced motion → On** permits deliberate orb rotation.
 

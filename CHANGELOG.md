@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+<a id="v030-experimental-candidate"></a>
 
-### v0.3.0 experimental candidate
+## v0.3.0 experimental prerelease — 2026-12-10
 
 The approved artifact scope is Windows-first source, Python wheel, source
-distribution and checksums. Candidate verification is still in progress.
+distribution and checksums. [Published prerelease](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0).
 
 - **Organic Presence.** Living Surface remains the default. Film, atmosphere and
   material treatments are opt-in. Suspended films lift along both flanks from a
@@ -27,11 +27,11 @@ distribution and checksums. Candidate verification is still in progress.
   previous application for rollback. Open a separate copy of the pre-upgrade
   snapshot with older software. [Upgrade and rollback guide](docs/USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade)
 
-Earlier disposable runs verified migration, rollback and integrated workflows with
-fake inference. Earlier RTX captures cover Suspended films. The candidate still
-needs its independent builds, Windows and RTX runs, genuine bilingual typed
-acceptance, package checks and hosted jobs. Native clipboard, public HTTPS
-browser acceptance, physical speech and genuine embeddings are deferred.
+The [Windows Package smoke](https://github.com/AlfonsoFR2020/sam-ambient/actions/runs/48608977772) passed on the release commit.
+The broader hosted matrix did not pass. Earlier disposable runs verified migration,
+rollback and integrated workflows with fake inference. Genuine English was
+demonstrated; Spanish contextual recall failed, and genuine restart and recommendation
+quality remain open. See the [backlog](docs/BACKLOG.md) for deferred validation.
 
 ### Earlier development notes
 

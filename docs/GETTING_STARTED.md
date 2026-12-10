@@ -1,22 +1,29 @@
 # Getting started with Sam
 
-## v0.3.0 source candidate
+<a id="v030-source-candidate"></a>
 
-Use the reviewed candidate source and its own dependency environment. On Windows,
-use Python 3.12 or later, `uv sync --locked`, and the frontend toolchain declared
-in `ui/package.json`. Build the frontend with `pnpm --dir ui build` after
-provisioning its frozen lockfile. Verify it with `uv run --no-sync python scripts/check_frontend_assets.py`
-before launching. For a verified source snapshot, start with
-`& ".\Start Sam.cmd" --no-voice --no-tts` in PowerShell. A verified wheel can use
-`sam --version` and `sam doctor` from its installed environment.
+## v0.3.0 published prerelease
 
-Use disposable application data for candidate verification. Conversations,
-Memory and backup snapshots are local plaintext. Prepare a verified pre-upgrade
-snapshot and the older executable before considering an upgrade of existing data.
-Use a healthy installed local provider and exact available chat model for typed
-replies. Models are supplied separately. [Upgrade and rollback](USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade)
+**Latest published prerelease: [Sam v0.3.0](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0).**
+This Windows-first experimental release includes a Python wheel, source archive
+and SHA-256 checksums. Download the wheel and verify it against the checksum file.
+Use Python 3.12+ and installed Edge or Chrome. In PowerShell, from the download directory:
 
-For published setup, pin `v0.2.5` and follow [the Windows quick start](../README.md#try-the-published-alpha-on-windows). Start typed with `--no-voice --no-tts`. The instructions for S10 and other named experiments document those historical candidates. For the current private version, build provenance and permission-dependent gates, use [State](STATE.md) and the [private user guide](USER_GUIDE.md#current-private-development-guide).
+```powershell
+py -3.12 -m venv .sam-venv
+& ".\.sam-venv\Scripts\python.exe" -m pip install ".\sam_ambient-0.3.0-py3-none-any.whl"
+& ".\.sam-venv\Scripts\sam-ambient.exe" --no-voice --no-tts
+```
+
+Typed replies require a healthy installed local provider and a loaded chat model.
+Before opening an existing Memory database, prepare a verified backup and rollback
+copy. No native installer is offered.
+For source, check out the `v0.3.0` tag, run `uv sync --locked` and
+`pnpm --dir ui install --frozen-lockfile`, then build with `pnpm --dir ui build`.
+Verify the assets with `uv run --no-sync python scripts/check_frontend_assets.py`
+before running `& ".\Start Sam.cmd" --no-voice --no-tts`.
+
+Use disposable application data for experiments. [Memory upgrade and rollback](USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade) explains schema 3 and backup preparation.
 
 The owner can load and save unpinned conversation preferences in Controls. Settings sources and restart behavior explains when per-user or selected TOML takes precedence.
 
