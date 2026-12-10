@@ -264,3 +264,37 @@ def test_whisper_cpp_cancellation_closes_active_response_stream() -> None:
         await client.aclose()
 
     asyncio.run(scenario())
+
+
+def test_explicit_language_selection_guides_next_uncertain_auto_pass():
+    async def scenario():
+        requests = []
+        retired = CancellationToken()
+        cancel_next = False
+
+        async def handler(request):
+            requests.append(request.content)
+            if cancel_next:
+                retired.cancel("retired language selection")
+                await asyncio.sleep(0)  # Deliver cancellation while the request is in flight.
+            return httpx.Response(
+                200, json={"text": "synthetic words", "language_probabilities": {"nn": 0.4}}
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            provider = WhisperCppServerSTT(client=client)
+            for language in ("es", "en", "es"):
+                await provider.transcribe(
+                    b"wav", language=language, cancellation=CancellationToken()
+                )
+                await provider.transcribe(b"wav", language="auto", cancellation=CancellationToken())
+                assert f"\r\n{language}\r\n".encode() in requests[-1]
+
+            cancel_next = True
+            with pytest.raises(OperationCancelled):
+                await provider.transcribe(b"wav", language="en", cancellation=retired)
+            cancel_next = False
+            await provider.transcribe(b"wav", language="auto", cancellation=CancellationToken())
+            assert b"\r\nes\r\n" in requests[-1]
+
+    asyncio.run(scenario())

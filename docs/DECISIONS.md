@@ -1,5 +1,170 @@
 # Decision log
 
+## 2026-12-08 — S45 contextual review and durable knowledge
+
+- Owner-invoked recommendations have a dedicated local no-tools request and use the existing read-only proposal validator. Result review and individual execution remain separate. Attached conversation turns still suppress tools.
+- Memory disputes link exact revisions of two same-scope reviewed claims. Clearing a link preserves both claims. Revision change, deletion or supersession retires the link. Prompt context flags uncertainty within the original size and scope.
+- The latest backup receipt is retained in private runtime metadata and bound to the Memory owner, pinned destination and original file identity. Verification requires the independent digest. It does not restore data or grant arbitrary path access.
+
+## 2026-12-04 — S43 owner-reviewed context
+
+- The latest prior owner question can remain in the 6,000-character conversation context when its paired answer is too large. Older turns still enter as complete fitting pairs or standalone committed requests. Saved History, current input and trusted policy are independent of this selection.
+- Console gives an owner-reviewed investigation a window-local objective and an outcome summary over existing operation identities. A proposed refresh remains a plan until each read is submitted. The same confirmation and attachment rules apply.
+- The Memory backup verifier accepts the latest receipt generated in the same process, checks the pinned destination and verifies read-only integrity. A backup filename or checksum supplied by itself does not confer access.
+
+## 2026-12-03 — S42 constraints
+
+- **Keep backups host-selected.** Only trusted configuration provisions an existing private destination outside the workspace. The authenticated request selects the Memory scope. It carries no path or filename. Publication checks directory identity and current authority. The snapshot is plaintext.
+- **Keep the open skin provisional.** The fixture reuses body vertex indices at the open chart's root and suppresses the coincident overlay there. The CPU contract establishes topology and bounded displacement. Shader compilation, depth behavior and the resulting appearance require the matched RTX comparison.
+- **Package named documentation.** Source archives declare guides, technical contracts and fixture documents individually. Historical records remain in Git. The archive verifier rejects broad documentation roots and reserved private directories independently of Hatch exclusions.
+
+## 2026-11-29 — S24B–S28 accepted boundaries
+
+This entry consolidates prior decisions. It changes no runtime defaults or authority.
+
+- **Measure readiness before changing native settings.** Repeated Vulkan HTTP 503 reached the tokenizer stage without slot readiness or inventory. The process was absent and the port closed at a later observation after the six-second retirement check expired. Keep those observations separate. An equivalent installed CPU control can distinguish backend involvement. The current evidence leaves driver, model, file access and other causes open. Preserve external provider/model ownership. S26 · S27
+- **Keep provenance precise and private.** Reviewed Memory is untrusted claim data. Record bounded prompt inclusion on a committed local response. Persist no duplicate Memory text or attribution. Omit missing revisions on refresh. Inclusion establishes neither factual accuracy nor model reliance. S28
+- **Keep plans at the review boundary.** Each step needs current authority and exact scoped arguments. A suspended Windows Job Object protects process lifetime and pipe ownership. Live Git remains disabled because repository-controlled configuration and delayed path access need their own confinement. Linux cooperative process groups have an independent, narrower contract. S25D–G · S26 · S28
+- **Keep renderer changes reversible.** Match camera, seed, pigment, time and tier before interpreting results. S26 stills and mask deltas passed defined checks, while temporal form, mist and attachment remain open. Capture-batch wall time cannot establish steady-state performance. Ordinary Living Surface remains the default. Visual evidence
+
+## Earlier decisions and references
+
+S17 freezes effective presentation settings with generation ownership. Startup readiness only waits for a loading Whisper service when it is Sam-owned, under the existing deadline.
+
+S16 stores only unpinned presentation overrides in the operational database and preserves TOML precedence. Segmentation operates on committed whole-answer speech and retains one delivery generation.
+
+S15 limits the conversation table to user or explicitly selected TOML. Persona is local presentation data. The model prompt does not change the runtime authority contract.
+
+## 2026-10-29 — R2 does not silently persist unsent private drafts
+
+Existing committed-history storage and browser visual preferences are not approval
+to save unsent user text. UI-restart draft recovery needs an explicit owner opt-in,
+session/revision and bounded retention/discard/security contract. R2 retains P1's
+mounted draft behavior and Memory redaction; no browser/file/store workaround.
+G decision and minimum contract.
+
+## 2026-10-29 — R1 current-source CI and archive-byte gate
+
+Quality CI builds and verifies the frontend before Python owner-window tests;
+existing lint/test/type gates remain and no timeout/retry is changed. Distribution
+validation compares every source static file with wheel/sdist bytes, including
+duplicate/missing-member rejection. Optional --dist-dir supports workspace scratch;
+the default remains dist. This improves the test subject and package gate, not
+historical Windows click causality. Startup control-error advice preserves unknown
+outcomes; embedded recovery owns its notice location. Disconnect clears cached
+policy eligibility until a fresh snapshot. Release gate.
+
+## 2026-10-29 — CONV-08 explicit response-time interruption opt-in
+
+Default recognition monitoring is unchanged. An authenticated owner may select
+explicit-only response interruption for this core run, while input is muted and
+response/playback/PTT/model work is idle. It skips response capture using existing
+monitor ownership, not new audio machinery; idle input, typed supersession and
+explicit Stop remain. No durable setting or acoustic threshold is added. Pending
+ACK/disconnect cannot establish the selected policy; correlated ACK/fresh snapshot
+does. The real backend ACK spelling is also admitted by Console's existing display
+handler. Contracts/evidence.
+
+## 2026-10-29 — C-UX1 separates Console uncertainty from backend cancellation
+
+Console acknowledgment is distinct from completion. Admission timeout or transport
+loss cannot establish failure/cancellation: show unknown outcome. Console no longer
+automatically requests cancellation on admission timeout; manual cancellation still
+uses the existing authenticated action and requires terminal evidence. Memory's
+existing timeout cancellation/retirement is unchanged. Same-socket late results
+may resolve timeout uncertainty; socket-retired records remain fenced. No retry
+or replay is automatic. Matching capability projection must admit a result before
+it can retire its request timer. Evidence.
+
+## 2026-10-29 — P1 reuses owner model controls and retains uncommitted drafts
+
+On the isolated P1 candidate, the existing startup model controls also appear
+beside a blocked Conversation composer. No new provider permissions, downloads,
+settings or recovery command were introduced. Existing managed-service startup
+rules still apply to explicit owner actions. Typed submission no longer clears
+the draft on dispatch: only an exact session/command user commitment clears the
+unchanged submitted text. A later edit survives; rejection/reconnect never resends
+it. Restored history without command identity is conservatively ambiguous and
+requires inspection before manual retry. This does not provide cross-restart
+draft storage or change authoritative committed-history semantics.
+Evidence and limits.
+
+## 2026-10-29 — M1 model status agrees with retained admission
+
+The isolated M1 integration preserves V-G2's editor
+Escape ownership and separates model summary from concurrent conversation status.
+Use the existing provider projection for loading/unloading/failure; keep the main
+heading free to describe Thinking. If a response wins a rescan race, report
+`preserve_current` only when a model exists and its unavailability reason is absent,
+matching the route the runtime still admits. This changes reporting, not routing,
+model/resource ownership, schemas, settings, Memory or tool authority. No C3/C5
+shutdown change or default incremental-speech/appearance activation is involved.
+
+## 2026-10-28 — I1-C5 one supervisor stop owner and immutable deadline
+
+The isolated C5 candidate repairs C4's
+unbounded stdin-drain and forced-reap caller waits. `SubprocessManagedProcess.stop`
+returns `ProcessStopOutcome`, preserving legacy forced-escalation truthiness;
+success must be checked through typed state and resource evidence. Cooperative
+legacy adapters remain accepted. One retained operation owns transport observers;
+the first stop intent and monotonic deadline win. Each caller can observe for a
+shorter budget, but cancellation or timeout cannot cancel the owner/close future
+or reset the deadline. Escalation reserves min(1 second, 20% of the budget) inside
+the unchanged 24-second core window; external cleanup remains 18 seconds.
+
+The manager keeps unresolved process and monitor records, blocks replacement on
+quarantine/failure, and starts independent component stops together. The original
+global shutdown deadline is never multiplied by component count or repeat calls.
+Native exit, pipe closure, own cleanup and reported descendant cleanup are separate
+facts. A broken buffered stdin close can prove closure while marking graceful
+delivery interrupted. No kill request or process exit proves descendant reaping.
+
+The supervisor reports unresolved ownership using a bounded instance-correlated
+`SAM_SUPERVISOR_CLEANUP` record and exceptional code 3. If live observers remain,
+the CLI exits before asyncio runner blanket cancellation; if only failed child
+evidence remains, it returns failure normally. This is an explicit unresolved
+boundary, not durable task ownership after process death. Library users must
+retain the loop/owner or supply an equivalent boundary. Pre-managed launch and
+bootstrap ownership remain outside this repair and are reported unresolved.
+The candidate is conditional on owner-reviewed integration and real Windows
+application/native-resource acceptance; defaults, provider ownership and speech
+policy do not change.
+
+## 2026-10-28 — I1-C3 retained TTS cleanup and core exit boundary
+
+The isolated C3 candidate separates revocation from
+resource retirement. One system-TTS operation owns subprocess creation, readers,
+stdin/native waits and temporary resources; active or quarantined work occupies
+the same admission slot. Close returns a typed observed outcome, while legacy
+injected TTS may still return None. Runtime shutdown retains one owner and attempts
+independent component cleanup within its four-second wait, including the existing
+two-second response grace. External provider cleanup remains 18 seconds and the
+supervised stop window remains 24 seconds.
+
+At CLI exit, unresolved ownership is reported on the instance-correlated
+supervisor channel before abnormal exit code 3. This exceptional path avoids
+asyncio.run cancelling transport observers during loop destruction; it does not
+assert that native children were reaped. Library callers never terminate their
+process and must retain the loop/owner or implement an equivalent explicit exit
+boundary. Explicit diagnostic speech probes also propagate quarantined ownership
+instead of swallowing it as an ordinary unavailable result. Completed cleanup uses
+normal loop teardown. No speech-default, model,
+authority or visual behavior is activated by this isolated candidate.
+
+## 2026-10-27 — opt-in committed-answer incremental speech
+
+CONV-07 addresses whole-WAV preparation latency
+without speaking provisional tokens or changing text commitment. A bounded
+whole-input partition is used instead of changing the older streaming helper's
+separator/length semantics. One producer feeds the existing one-output-call
+delivery, at most one chunk ahead. The runtime retains exact session/generation/
+cancellation authority and observes accepted PCM separately from final drain.
+No automatic whole-answer fallback occurs after failure, including partial audio;
+the completed answer remains available. A noncooperative producer retains the
+single retirement slot until actual completion, blocking speech rather than typed
+text. Default composition is unchanged; no saved mode or user control is added.
+Physical latency/prosody, native resource coexistence and owner acceptance remain.
+
 ## 2026-10-23 — V-E retained conversations and launch identity
 
 UX-08 keeps resume as the default. New/Resume are core operations, not local UI
@@ -1006,3 +1171,160 @@ allowlisted operational channel, not unrestricted message dumps. Only the parent
 writes/rotates JSONL; a per-log OS lock prevents conflicting custom-path writers.
 Retention still applies only to final owned-resource cleanup, without saving
 preferences or changing external process ownership. [Contract](DIAGNOSTIC_LAUNCH.md).
+
+## 2026-10-30 — R4 confirmed control facts and local previews
+
+Controls ACK-derived preferences and stop/restart projection require a matching
+pending command identity, as already emitted by the production dispatcher. The
+legacy missing-ID fixture shortcut is retired; system snapshots remain authority.
+Audio/visual preview state retires on rejection or connection replacement even
+when the confirmed settings object is unchanged. Device budget text describes
+configuration, not live renderer measurements. No schema, default, tool/Memory
+permission, native shutdown or persistence contract changes.
+Evidence and compatibility.
+
+## 2026-10-30 - R5 read-only history and mounted composer ownership
+
+Use existing metadata/snapshots, with no new history endpoint, schema or draft
+persistence. Local pages bound rendered articles while preserving the inherited
+no-eviction contract for received text. A state cap was withdrawn after the complete
+suite exposed that contract. Resume remains an explicit owner compare-and-select
+command, never a consequence of inspecting metadata. Mounted text keeps its source
+session; changing context requires deliberate local review before Send. Clear does
+not cancel server work. Snapshot-generated partials are not saved history.
+Unsent restart recovery still needs explicit privacy/retention approval.
+Evidence and limitations.
+## 2026-10-31 - R6 replacement-context confirmation and exact archive inventory
+
+An authenticated replacement transport does not refresh retained context. Capture
+that context at connect, keep Controls non-actionable and ignore pre-snapshot
+non-ready events until an admitted system.ready. Initial context-free transport
+behavior is unchanged. Retire pending visual updates on disconnect/stop/failure and
+fence scheduled callbacks by epoch. Startup speech facts label retained availability
+as last known. Release preflight compares exact static inventories as well as bytes,
+rejecting unexpected stale bundles. No runtime authority, schema, default, provider,
+private storage or native shutdown contract changed.
+Evidence and release gates.
+
+## 2026-10-31 — S1 durable completion and source/Python profile
+
+Assistant history must be saved before model.completed, matching user-turn ordering.
+Storage failure keeps the terminal error channel open and never starts delivery;
+post-write cancellation still fences retired results. An admitted durable write is
+not undone by cancellation. No new transaction/worker or schema contract is added.
+Archive versions require one exact Version header, not substring/presence checks.
+Global workflow quality includes documentation encoding/code fences as well as Python.
+Historical source/Python alpha approvals inform a proposed profile, not current
+permission: exact-head source/data/security/package gates remain mandatory, while
+owner-disclosed physical/artistic/native limits depend on artifact scope. No version,
+default, dependency, permission, merge or release is changed.
+Evidence and proposed owner decisions.
+
+### S2 — retire state as well as cancelled tasks
+
+Adapter-originated cancellation must retire the still-authoritative voice manager,
+not only publish a terminal and release the task. Manager identity and generation
+fence that retirement; existing terminal payload/deduplication remains authoritative.
+A returning user-history write must recheck cancellation before turn admission.
+Durable writes are facts, not rollback candidates. No new inference timeout, speech
+policy, schema, capture threshold or resource-owner contract is introduced.
+See S2 evidence.
+
+
+## S4 — Neutral conversation identity and metadata-only selection
+
+Conversation has no approved human title contract. Present Current conversation,
+with exact immutable identity in expandable details; numbered retained labels are
+snapshot-scoped, not persisted titles. Commands retain exact IDs. Hide irrelevant
+paging for empty/short history while retaining local Earlier/Newer/Latest behavior
+and history-region focus. No storage, authority, routing or public API change.
+Tool-capability revocation does not retire an authenticated owner connection;
+loading a candidate does not revoke a confirmed route. Frontend eligibility must
+preserve both existing backend distinctions. S4 remains source-only acceptance.
+
+
+## S5 — Closed desktop mode experiments
+
+The integrated renderer has no experimental-branch appearance resolver. Extend
+its existing constructor with a validated optional closed mode, default unchanged;
+do not import the V-F9 architecture. Gold material and true body-edge wireframe
+remain internal until real GPU acceptance. Wire indices share the original vertex
+buffer/ledger and vertex shader; no persistence, clocks or public settings change.
+
+
+## S6 — Closed Lava/Synthwave materials and deterministic palette opt-in
+
+STYLE-01/07 advance as internal material hypotheses on existing geometry, not
+public styles or fluid/retro scene frameworks. New optional constructor palette
+choices are limited to those experiments, resolve once from six curated families,
+and reject malformed/unknown choices before context creation. No default random
+selection, persistent field or preference migration. Reuse existing motion clocks.
+Two reproduced resource-boundary defects justify permanent disposal guards and
+clearing the failure marker only after confirmed fresh initialization. This does
+not alter C5/native shutdown ownership or claim GPU resource retirement evidence.
+
+
+## S7 — Read-only history without activation
+
+UX-08's explicit S4 deferred older-read/preview slice uses the existing dispatcher
+and SQLite sequence key, with signed process-local cursors and no schema change.
+Read-result ACK is private to its requester and proves only that result. New snapshot
+history_read advertises support; no public protocol version bump is required. A
+separate bounded UiState projection cannot modify the live transcript/session/draft.
+Retain eight private replies in the existing in-memory dedup ledger; no persistent
+cache. Original committed retention/write truncation, tool/Memory authority, Resume
+revision checks and all model/voice/C5 policies stay unchanged. No auto replay.
+
+
+## S8 — source-only beta preparation and archive parity (2026-11-01)
+
+Extend the existing release checker with an opt-in read-only beta report, reusing
+source/assets/configuration validation. Do not call runtime doctor: it probes
+providers and devices. A new contained profile is a plan, not initialized or accepted
+isolation. PASS file checks coexist with NOT RUN physical/hosted gates and REQUIRES
+OWNER publication. Explicit process-local data paths and typed-first flags are tested
+without a launch; no storage schema, permission, dependency or public default changes.
+
+Normative archive mutations reproduce a release-verifier gap: static/version checks
+alone accepted stale runtime source, legal/config omissions and unsafe/private payloads.
+Require exact runtime inventories/bytes and packaged notices/config, canonical unique
+members and known wheel roots, retaining stronger existing static/version assertions.
+Synthetic fixture archives now include their own source configuration. This does not
+assert that old published archives were corrupt. Retain historical evidence rather
+than silently trimming the sdist; report its footprint for owner scope review.
+
+
+S8 follow-up audit (2026-11-01): source/receipt hashes and prior scratch packages
+match, but seven normative mutations show that correct versions/runtime bytes do
+not prove package Name or installed CLI routing. Compare one normalized Name in
+wheel/sdist metadata with pyproject.toml and parse wheel entry_points.txt strictly
+against its declared scripts/gui scripts/entry-point groups. Reject missing, extra,
+duplicate or retargeted commands; accept name normalization and harmless ordering/
+whitespace differences. Standard-library parsing only; no dependency, application,
+permission, profile or default change. The old artifacts are not alleged corrupt.
+
+
+S9: propose only historical evidence PNG/GIF sdist exclusions, preserving all files
+in Git and all nonmedia source/acceptance inputs. Strict S8 parity stays mandatory;
+explicit same-source profile comparison and two offline builds establish impact.
+No release adoption or product semantic change is authorized.
+
+
+S10: fail closed on reserved/alias profile names, configured app-data/SAM_ROOT
+overlaps, operational checkout reuse and inherited SAM_* values. Keep identity and
+planned typed-first paths in the existing read-only release checker; disclose no
+override values, add no launch framework or authority. Filesystem replacement
+races/shared provider services remain outside this plan check. Existing production
+journeys gain deeper history and reconnect assertions; no runtime/default change.
+
+
+## S19 Windows browser choice and visual experiments
+
+Use the supported Chrome owner-window path first on Windows after the matched
+RC2 run stayed connected through the repeated Edge breakpoint interval. Browser
+profiles are separate and authentication stays on the private Playwright pipe.
+Explicit selection remains available. No automatic relaunch occurs after a crash.
+
+Keep the Living Surface as the reference. Two session-scoped previews deform the
+body and existing skin together. V-F9 and V-F9P retain their independently pinned
+geometry and evidence.

@@ -11,22 +11,20 @@ export function exitCleanupSummary(
   const parts: string[] = [];
   if (settings.modelOnExit !== "keep") {
     parts.push(
-      state.provider !== "lm-studio"
-        ? `${state.provider} does not support Sam's model-unload action.`
-        : service.selectedModelLoadedBySam === true
-          ? "Sam will request unload of its LM Studio model on Quit."
-          : service.selectedModelLoadedBySam === false
-            ? "The selected model was already loaded; Sam will leave it loaded."
-            : "Sam can unload only an LM Studio model it loaded itself.",
+      state.provider === "lm-studio"
+        ? "Sam leaves LM Studio models loaded because it cannot verify ownership of the exact load."
+        : `${state.provider} does not support Sam's model-unload action.`,
     );
   }
   if (settings.providerOnExit !== "keep") {
     parts.push(
-      service.startedBySam === true
-        ? "Sam will request a stop of the service it started on Quit."
-        : service.startedBySam === false
-          ? "This service was already running; Sam will leave it running."
-          : "Sam can stop only a service it started itself.",
+      state.provider === "lm-studio"
+        ? "The LM Studio service and desktop application remain running. Manage them in LM Studio."
+        : service.startedBySam === true
+          ? "Sam will request a stop of the service it started on Quit."
+          : service.startedBySam === false
+            ? "This service was already running; Sam will leave it running."
+            : "Sam can stop only a service whose process it owns.",
     );
   }
   return parts.join(" ");

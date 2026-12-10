@@ -1,10 +1,48 @@
 # Getting started with Sam
 
+## v0.3.0 source candidate
+
+Use the reviewed candidate source and its own dependency environment. On Windows,
+use Python 3.12 or later, `uv sync --locked`, and the frontend toolchain declared
+in `ui/package.json`. Build the frontend with `pnpm --dir ui build` after
+provisioning its frozen lockfile. Verify it with `uv run --no-sync python scripts/check_frontend_assets.py`
+before launching. For a verified source snapshot, start with
+`& ".\Start Sam.cmd" --no-voice --no-tts` in PowerShell. A verified wheel can use
+`sam --version` and `sam doctor` from its installed environment.
+
+Use disposable application data for candidate verification. Conversations,
+Memory and backup snapshots are local plaintext. Prepare a verified pre-upgrade
+snapshot and the older executable before considering an upgrade of existing data.
+Use a healthy installed local provider and exact available chat model for typed
+replies. Models are supplied separately. [Upgrade and rollback](USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade)
+
+For published setup, pin `v0.2.5` and follow [the Windows quick start](../README.md#try-the-published-alpha-on-windows). Start typed with `--no-voice --no-tts`. The instructions for S10 and other named experiments document those historical candidates. For the current private version, build provenance and permission-dependent gates, use [State](STATE.md) and the [private user guide](USER_GUIDE.md#current-private-development-guide).
+
+The owner can load and save unpinned conversation preferences in Controls. Settings sources and restart behavior explains when per-user or selected TOML takes precedence.
+
+Optional concise responses, reply locale and local persona are configured in owner TOML. They require no additional installation.
+
 **Release scope:** [v0.2.5](RELEASE_NOTES_0.2.5.md) is the published experimental
 Python/source alpha. Windows is the principal validated runtime/development path;
 Linux is an important target with passing v0.2.5 hosted Python/package checks,
 but desktop and physical voice acceptance remain open. Unreleased changes on
 `dev` are identified below; they are not part of the published artifacts.
+
+The historical local S10 candidate was not published or merged,
+and uses unchanged 0.2.5 metadata only for preflight. Follow the release tag for the
+published alpha. Do not overwrite a working checkout/profile to try this candidate.
+The historical S8 beta procedure uses a fresh workspace,
+redirected process-local app-data/configuration and `--no-voice --no-tts`; using
+`--root` alone does **not** isolate reviewed Memory or inherited user configuration.
+The non-invasive source check is `python scripts/check_release.py --beta --json`;
+it starts no Sam/device/provider and leaves physical/hosted/owner gates open.
+
+In the candidate, use **Controls → Conversation** for typed requests and saved sessions;
+**Controls → System** for choose/rescan/load/unload (**Model controls** opens it).
+Opening a picker does not load anything. Inventory/selection/ACK do not prove ready.
+**Inspect** reads committed saved history without activation; only deliberate
+**Resume** plus authoritative state changes the active session. Console/Memory
+navigation grants no authority. Unsent drafts are not persisted. [User details](USER_GUIDE.md).
 
 Sam starts a separate local memory store in user application
 data, not the checkout. No external database/embedding service is needed. Tests
@@ -20,10 +58,15 @@ Native main-window launch has its own private proof path. See [owner authority](
 The window may initially say **Starting Sam** while the local core checks existing
 providers and prepares speech. This is actual connection state, not a progress
 percentage; readiness or a precise degraded explanation replaces it.
-Quit Sam stops the runtime and requests closure of its Windows app window; if the
+Quit Sam requests runtime shutdown and closure of its Windows app window; if the
 browser/platform refuses, close the stopped page manually. Closing the dedicated
 window also stops Sam; closing an unauthenticated debug tab does not. A second launch
 for the same root reports the existing local UI instead of competing for ports.
+
+On Windows, the source launcher prefers installed Chrome for the private owner
+window, then uses Edge when Chrome is unavailable. Pass `--owner-browser chrome`
+or `--owner-browser edge` to select an installed browser explicitly. Both use a
+private browser profile. An abnormal exit is reported in the launch console.
 
 Sam 0.2.5 experimental alpha is a Windows-first source/Python pre-release that runs from source with
 a private local owner-window UI.
@@ -168,12 +211,15 @@ installer.
 On Windows, after preparing the source environment once, double-click
 [`Start Sam.cmd`](../Start%20Sam.cmd) in the checkout. It uses that checkout's
 existing `.venv`, opens the normal supervised Sam, and leaves an error visible
-if launch fails. It never installs or updates dependencies. Prepare the
-environment once from the repository directory:
+if launch fails. If the launcher reports a missing Python executable or Sam
+entry point, use the checkout shown in that message. With Python 3.12+ and `uv`
+available, prepare or repair that checkout from its root:
 
 ```sh
 uv sync --locked
 ```
+
+Then retry `Start Sam.cmd`. The launcher never installs or updates dependencies.
 
 For a terminal/debug session, run `uv run --no-sync sam-ambient` from the
 checkout. The supervisor starts the
@@ -278,9 +324,11 @@ On Windows Sam can automatically start the existing development layout:
 <root>/.sam/models/ggml-base.bin
 ```
 
-It checks HTTP readiness and waits up to eight seconds; absent/invalid files
-produce an exact diagnostic and leave text usable. No download is attempted.
+It checks Whisper.cpp HTTP health and waits up to eight seconds for an owned service.
+An invalid STT URL, missing executable or missing model leaves text usable and produces a
+specific readiness summary. The explicit local doctor identifies expected paths.
 Custom STT endpoints and Linux STT services must be started externally.
+See startup and speech readiness for isolated workspaces.
 Output uses Windows System.Speech; Linux needs an external `espeak-ng` or `espeak`.
 Physical speech accuracy, speaker echo and natural barge-in still require human
 acceptance; automated tests are not a claim that every microphone setup works.
@@ -310,7 +358,10 @@ actionable next steps. Add `--verbose` for bounded component inventories or
 without prompts, audio contents, or credentials.
 
 Choose **Quit Sam → Confirm quit**, or Ctrl+Q. Cancel/Escape keeps Sam running.
-The stopped screen means reconnection is off; close any remaining fallback tab.
+The stopped screen means reconnection is off, not that every resource was reaped;
+close any remaining fallback tab. In the unreleased candidate, cleanup explicitly
+reports completed, pending/quarantined or failed. Exceptional unresolved cleanup
+can produce code 3; its owner operational acceptance remains separate from a UI ACK.
 Ctrl+C also stops managed components. By default local models and provider services
 remain available. Application controls can opt into unloading a model Sam loaded or
 stopping a service Sam started during graceful Quit. Existing/shared resources are

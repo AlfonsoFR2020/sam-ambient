@@ -33,7 +33,7 @@ No GPU timing/full-app performance claim is made in this desktop-safe pass.
 
 ## Temporal evidence
 
-[Fixed-camera comparison](evidence/living-palette/temporal-compositions.png)
+Fixed-camera comparison
 uses 480 square/DPR1, seed 0x5a17, yaw .75 and unchanged exposure/light/geometry/
 curl. Columns are 0, 15, 45, 120, 300 seconds. Rows isolate:
 
@@ -43,8 +43,8 @@ curl. Columns are 0, 15, 45, 120, 300 seconds. Rows isolate:
 
 The baseline shader keeps the new phase uniform live using a sub-quantization
 1e-8 term; particle coloring is current in every row. This is an isolated pigment
-comparison, not an exact full historical binary screenshot. [Body versus quiet film](evidence/living-palette/film-across-colors.png) and
-[identical-camera tiers](evidence/living-palette/palette-tiers.png) retain the same
+comparison, not an exact full historical binary screenshot. Body versus quiet film and
+identical-camera tiers retain the same
 geometry and phase. Folds remain recognizable to Codex in these limited views;
 this is not an all-orientation perceptual acceptance claim.
 
@@ -53,7 +53,7 @@ and gold/green compositions. This is Codex inspection, not owner acceptance.
 Central RGB mean change at 120 s is 36.64/255 versus old-map 0.25/255; at 300 s,
 15.94 versus 2.96. Adjacent 20 ms palette-only mean change is 0.0024/255.
 These establish temporal change and continuity, not beauty or perceptual scores.
-[Measurements and normalized source hashes](evidence/living-palette/measurements.json).
+Measurements and normalized source hashes.
 
 Four new source tests cover bank/wrap continuity, different regional trajectories,
 finite RGB/channel diversity, cadence independence, Surface Flow independence and
@@ -97,8 +97,8 @@ infer an unloaded outcome from provider reason prose. No wire format changes.
 
 The first static comparison showed weak loading-light contrast; its one localized
 crest was strengthened while leaving radius/speech gains and geometry unchanged.
-[Postures including genuine Thinking state](evidence/living-palette/provider-postures.png)
-and [loading circulation](evidence/living-palette/loading-circulation.png) hold color,
+Postures including genuine Thinking state
+and loading circulation hold color,
 transport and camera fixed. The latter advances only the existing ripple phase.
 These cues are deliberately subtler than the explicit status label; recognition
 and appeal of the Orb alone remain unaccepted. No new oscillator or spinner.
@@ -116,10 +116,10 @@ transport could reconnect while the old route was still marked `stale`, before
 availability now continue to say reconnecting until fresh core state arrives.
 The authoritative reducer's request/session/stale-completion gates remain intact.
 
-[Headless loading/Controls at 640px](evidence/living-palette/loading-controls.png)
+Headless loading/Controls at 640px
 confirms persistent exact model identity, elapsed waiting, Controls/Quit access,
 retirement of the elapsed label at ready and rejection of an older request result.
-[Lifecycle measurements and final source hashes](evidence/living-palette/lifecycle.json).
+Lifecycle measurements and final source hashes.
 All protocol data here is generated, with no owner proof, personal transcript or
 raw audio. No Sam, LM Studio, real inference or visible browser session occurred.
 

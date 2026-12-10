@@ -1,5 +1,7 @@
 # Cold LM Studio inventory and model readiness
 
+Use the historical transition map below to interpret earlier failures. S26 and S27 supersede its current-status assumptions. S27 can probe a configured loopback LM Studio URL independently of CLI discovery. The next runtime comparison requires an already healthy route and an authorized local-provider run. [Current recovery](TROUBLESHOOTING.md#private-candidate-recovery) · S26 evidence · S27 changes
+
 Consolidation III, 2026-10-01. Published v0.2.3 is untouched. This document
 separates confirmed source defects from the prior real session's unclassified cause.
 

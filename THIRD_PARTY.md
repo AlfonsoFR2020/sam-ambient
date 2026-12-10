@@ -104,11 +104,40 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Bundled Tauri JavaScript API notice
+
+The compiled frontend also contains `@tauri-apps/api` 2.11.1. Its upstream license choice is Apache-2.0 OR MIT. Sam distributes this bundled JavaScript under the MIT option. The notice below is from the locked package's `LICENSE_MIT`.
+
+```text
+MIT License
+
+Copyright (c) 2017 - Present Tauri Apps Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Response-language detection
 
 - `langdetect` 1.0.9: local response-language detection, including packaged language
   profiles; Apache-2.0 per the distributed LICENSE and NOTICE (the package's MIT
-  metadata is inconsistent with those files). Copyright 2014–2015 Michal "Mimino"
+  metadata is inconsistent with those files). Follow the supplied license and
+  notice files for any redistribution of the dependency or its language profiles. Copyright 2014–2015 Michal "Mimino"
   Danilak; upstream language-detection Copyright 2010–2014 Cybozu Labs, Inc.
   [LICENSE](https://github.com/Mimino666/langdetect/blob/master/LICENSE) /
   [NOTICE](https://github.com/Mimino666/langdetect/blob/master/NOTICE).

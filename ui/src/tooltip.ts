@@ -23,6 +23,13 @@ export interface TooltipPlacement {
 const EDGE_GAP = 12;
 const ANCHOR_GAP = 6;
 
+export function tooltipDismissesOnKey(
+  event: Pick<KeyboardEvent, "key" | "isComposing" | "defaultPrevented">,
+  fullscreen: boolean,
+): boolean {
+  return event.key === "Escape" && !event.isComposing && !event.defaultPrevented && !fullscreen;
+}
+
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
 

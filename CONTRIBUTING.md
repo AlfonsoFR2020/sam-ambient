@@ -1,8 +1,6 @@
 # Contributing
 
-Coordinate substantial changes with the owner and the active roadmap. The public
-release is v0.2.5; `dev` contains unreleased v0.2.6+ work whose deterministic,
-graphical and hardware acceptance gates are recorded separately.
+Coordinate substantial changes with the maintainers and the active roadmap. The public release is v0.2.5. Check the [release checklist](docs/RELEASE_CHECKLIST.md) for source and asset provenance requirements before preparing a candidate.
 Original Sam contributions are covered by the Apache-2.0 license in LICENSE.
 
 Windows is the principal validated development/runtime path. Linux remains an
@@ -25,6 +23,21 @@ the separation gate and its focused tests as documented in
 integration. Normal startup does not install or enable this experimental group.
 
 Before submitting a change:
+
+For current source changes, quality CI builds the frontend and runs
+`scripts/check_frontend_assets.py` before Python owner-window tests. Local artifact
+preflight can use `uv build --offline --out-dir .sam/dist` with cached build tools,
+then `python scripts/check_release.py --dist --dist-dir .sam/dist`. This verifies
+version and packaged static bytes without installing or launching Sam. Follow the
+current machine-use authorization; do not download missing build tools implicitly.
+
+For the isolated CONV-07 candidate, use the
+focused fake-driven `test_incremental_speech.py` / `test_incremental_delivery.py`
+checks and `scripts/conv07_acceptance.py` from a source checkout. The latter has
+no live mode. The candidate is constructor-injected only and remains disabled in
+ordinary startup; no frontend build or physical speech follows from these checks.
+On an occupied PC use existing tools, one bounded low-priority process at a time,
+workspace-local temporary files and only the specifically authorized adjacent tests.
 
 ```sh
 uv run ruff check .

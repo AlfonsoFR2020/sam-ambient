@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -64,6 +65,42 @@ def test_missing_config_uses_safe_defaults_and_explicit_missing_fails(tmp_path):
         load_settings(
             project_root=tmp_path, explicit_path=tmp_path / "missing.toml", environment={}
         )
+
+
+def test_memory_settings_require_a_trusted_host_source(tmp_path):
+    project = tmp_path / "workspace"
+    destination = tmp_path / "private-destination"
+    config = project / "config/sam.toml"
+    digest = "a" * 64
+    options = (
+        f"[memory]\nbackup_directory = {json.dumps(str(destination))}\n"
+        '[memory.embedding]\nenabled = true\nendpoint = "http://127.0.0.1:11434/"\n'
+        f'model = "synthetic-embed:latest"\ndigest = "{digest}"\ndimensions = 8\n'
+    )
+    _write(config, options)
+    with pytest.raises(ConfigurationError, match="memory settings require user or explicit"):
+        load_settings(project_root=project, environment={})
+    memory = load_settings(project_root=project, explicit_path=config, environment={}).memory
+    assert memory.backup_directory == destination
+    assert memory.embedding is not None
+    assert memory.embedding.endpoint == "http://127.0.0.1:11434"
+    assert memory.embedding.model == "synthetic-embed:latest"
+    assert memory.embedding.digest == digest and memory.embedding.dimensions == 8
+
+
+@pytest.mark.parametrize(
+    ("settings", "error"),
+    [
+        ('[memory]\nbackup_directory = "relative"', "absolute"),
+        ('[memory.embedding]\nenabled = true\nendpoint = "http://example.test:11434"', "loopback"),
+        ('[memory.embedding]\nenabled = true\nendpoint = "http://127.0.0.1:11434"', "model"),
+    ],
+)
+def test_invalid_memory_configuration_fails_closed(tmp_path, settings, error):
+    config = tmp_path / "trusted.toml"
+    _write(config, settings)
+    with pytest.raises(ConfigurationError, match=error):
+        load_settings(project_root=tmp_path, explicit_path=config, environment={})
 
 
 def test_surface_flow_is_bounded_and_old_motion_preference_migrates(tmp_path):

@@ -53,10 +53,19 @@ class DeliverySnapshot:
     chunks: tuple[DeliveredChunk, ...]
     interrupted_at_ms: int | None
     completed: bool
+    accepted_pcm_frames: int = 0
+    accepted_pcm_bytes: int = 0
+    synthesized_chunks: int = 0
+    prepared_text: str | None = None
 
     @property
     def queued_text(self) -> str:
         return "".join(chunk.text for chunk in self.chunks)
+
+    @property
+    def playback_reference_text(self) -> str:
+        """Text whose chunk reached playback, including interrupted chunks."""
+        return "".join(chunk.text for chunk in self.chunks if chunk.started_at_ms is not None)
 
     @property
     def spoken_text(self) -> str:
@@ -66,8 +75,9 @@ class DeliverySnapshot:
 
     @property
     def unspoken_text(self) -> str:
-        if self.generated_text.startswith(self.spoken_text):
-            return self.generated_text[len(self.spoken_text) :]
+        intended = self.generated_text if self.prepared_text is None else self.prepared_text
+        if intended.startswith(self.spoken_text):
+            return intended[len(self.spoken_text) :]
         return "".join(
             chunk.text for chunk in self.chunks if chunk.state is not SpeechChunkState.SPOKEN
         )
@@ -92,6 +102,10 @@ class _GenerationRecord:
     chunks: list[_ChunkRecord] = field(default_factory=list)
     interrupted_at_ms: int | None = None
     completed: bool = False
+    accepted_pcm_frames: int = 0
+    accepted_pcm_bytes: int = 0
+    synthesized_chunks: int = 0
+    prepared_text: str | None = None
 
 
 class AssistantDeliveryLedger:
@@ -157,6 +171,11 @@ class AssistantDeliveryLedger:
             record.generated_chars += len(text_delta)
         return True
 
+    def record_prepared_speech(self, generation_id: str, text: str) -> None:
+        record = self._active_record(generation_id)
+        if record is not None:
+            record.prepared_text = text
+
     def queue_chunk(self, generation_id: str, text: str, at_ms: int) -> SpeechChunk | None:
         record = self._active_record(generation_id)
         if record is None:
@@ -190,6 +209,32 @@ class AssistantDeliveryLedger:
             return False
         item.state = SpeechChunkState.PLAYING
         item.started_at_ms = at_ms
+        return True
+
+    def record_audio_progress(
+        self,
+        generation_id: str,
+        *,
+        accepted_frames: int,
+        accepted_bytes: int,
+        synthesized_chunks: int,
+    ) -> bool:
+        """Accepted-write evidence only; never marks text heard or completed."""
+        record = self._active_record(generation_id)
+        if record is None:
+            return False
+        values = (accepted_frames, accepted_bytes, synthesized_chunks)
+        previous = (
+            record.accepted_pcm_frames,
+            record.accepted_pcm_bytes,
+            record.synthesized_chunks,
+        )
+        if any(
+            type(v) is not int or not old <= v < (1 << 63)
+            for v, old in zip(values, previous, strict=True)
+        ):
+            raise ValueError("bounded monotonic delivery evidence required")
+        record.accepted_pcm_frames, record.accepted_pcm_bytes, record.synthesized_chunks = values
         return True
 
     def mark_spoken(self, chunk: SpeechChunk, at_ms: int) -> bool:
@@ -251,6 +296,10 @@ class AssistantDeliveryLedger:
             ),
             interrupted_at_ms=record.interrupted_at_ms,
             completed=record.completed,
+            accepted_pcm_frames=record.accepted_pcm_frames,
+            accepted_pcm_bytes=record.accepted_pcm_bytes,
+            synthesized_chunks=record.synthesized_chunks,
+            prepared_text=record.prepared_text,
         )
 
     def chunk_state(self, chunk: SpeechChunk) -> SpeechChunkState | None:

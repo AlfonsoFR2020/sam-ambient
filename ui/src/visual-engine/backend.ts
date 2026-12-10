@@ -6,6 +6,7 @@ export type RendererKind = "webgl2" | "canvas2d" | "static";
 
 export interface RendererBackend {
   readonly kind: RendererKind;
+  readonly browserRenderer?: string;
   update(input: VisualInputV1): void;
   configure(settings: VisualEngineSettings): void;
   resize(width: number, height: number, dpr: number): void;

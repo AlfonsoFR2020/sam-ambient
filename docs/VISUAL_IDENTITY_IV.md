@@ -25,18 +25,18 @@ execution statements are historical; IV-C's linked evidence records subsequent c
 Started on clean local `dev` at `b1f775b6c3532debdf0946f384f575b14ca12b86`.
 The published baseline is `dc64c5d180fb44cf7a29bf4d0d1ae2f853347709`.
 The original source assessment is retained in commit `b1f775b`; its
-[baseline manifest](evidence/visual-identity-IV/baseline-manifest.json) remains
+baseline manifest remains
 unchanged. That snapshot's no-implementation/stop rule was superseded explicitly
 by IV-B's permission to implement before graphical comparison.
 
 Provisionally choose **Candidate B**, one connected spherical parent skin with
 three unequal irregular openings. The six old independent, similarly tilted
 long carriers have been removed from WebGL. Source diagnosis and preserved
-[II isolated views](evidence/visual-identity-II/membrane-comparison.png) and
-[III optical views](evidence/visual-identity-III/optical-comparison.png) support
+II isolated views and
+III optical views support
 addressing coverage rather than another width/opacity sweep. They do not prove
 the candidate is attractive. Those images predate the released regional palette;
-[later film/palette evidence](evidence/living-palette/film-across-colors.png) is
+later film/palette evidence is
 also historical, not a new candidate comparison. No missing reference is invented.
 
 The original concept board remains unrecovered. Assumptions now embodied in
@@ -162,7 +162,7 @@ smaller buffers do not prove faster rendering or inference coexistence.
   timer availability/disjoint reporting. No cadence/thermal/full-app inference claim.
 
 No new images, timing samples or successful automated checks exist for IV-B.
-Historical evidence is unchanged. [Implementation record](evidence/visual-identity-IV/implementation-source.json)
+Historical evidence is unchanged. Implementation record
 records source hashes, resource arithmetic and execution status separately from
 the immutable original baseline manifest.
 

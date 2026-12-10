@@ -59,6 +59,32 @@ def prepare_translation_preferences(profile: Path) -> None:
                 pass
 
 
+_WINDOWS_BROWSERS = {
+    "edge": "Microsoft/Edge/Application/msedge.exe",
+    "chrome": "Google/Chrome/Application/chrome.exe",
+}
+
+
+def find_owner_browser(preference: str = "auto") -> str | None:
+    """Select an installed owner browser without handing authority to a normal tab."""
+    if preference not in {"auto", *_WINDOWS_BROWSERS}:
+        raise ValueError("Unsupported owner browser")
+    if os.name != "nt":
+        return find_app_browser() if preference == "auto" else None
+    # Chrome survived the same authenticated Windows launch that repeatedly failed in Edge.
+    names = ("chrome", "edge") if preference == "auto" else (preference,)
+    roots = (
+        os.environ.get("PROGRAMFILES"),
+        os.environ.get("PROGRAMFILES(X86)"),
+        os.environ.get("LOCALAPPDATA"),
+    )
+    for name in names:
+        for root in roots:
+            if root and (candidate := Path(root) / _WINDOWS_BROWSERS[name]).is_file():
+                return str(candidate)
+    return None
+
+
 def find_app_browser() -> str | None:
     if os.name == "nt":
         for root in (

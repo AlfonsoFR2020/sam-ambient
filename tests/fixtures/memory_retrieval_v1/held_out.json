@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "split": "held_out",
+  "scenarios": [
+    {
+      "id": "plurals",
+      "records": [
+        {"key": "bruma", "content": "Bruma bike wheels are made of aluminium."},
+        {"key": "opal", "content": "The Opal bicycle has steel wheels."},
+        {"key": "kestrel", "content": "The red Kestrel notebook is in a wooden box."}
+      ],
+      "queries": [
+        {"id": "bruma", "text": "bicicletas Bruma", "relevant": ["bruma"]},
+        {"id": "kestrel", "text": "Libreta Kestrel", "relevant": ["kestrel"]},
+        {"id": "opal", "text": "Opal bicycle wheels", "relevant": ["opal"]}
+      ]
+    },
+    {
+      "id": "ambiguous-topic",
+      "records": [
+        {"key": "luggage", "content": "Mistral luggage was limited to one bag."},
+        {"key": "directory", "content": "El directorio Mistral archiva ilustraciones antiguas."}
+      ],
+      "queries": [
+        {"id": "equipment", "text": "maletas Mistral", "relevant": ["luggage"]},
+        {"id": "folder", "text": "Mistral folder", "relevant": ["directory"]},
+        {"id": "no-exact-anchor", "text": "carpeta maleta", "relevant": []}
+      ]
+    },
+    {
+      "id": "scope-lifecycle",
+      "records": [
+        {"key": "trip", "content": "El viaje Teide sale de Gran Canaria.", "scope": "workspace:active"},
+        {"key": "out-of-scope", "content": "The Teide trip leaves from Tenerife.", "scope": "workspace:other"},
+        {"key": "proposed", "content": "The Teide trip schedule changes tomorrow.", "source": "model"},
+        {"key": "same-claim", "content": "El VIAJE Teide sale de Gran Canaria.", "scope": "workspace:active", "source": "web", "approve": true}
+      ],
+      "queries": [
+        {"id": "select-owner", "text": "Teide trip", "relevant": ["trip"]},
+        {"id": "new-revision", "before": {"key": "same-claim", "delete": true}, "text": "Teide viaje", "relevant": ["trip"]},
+        {"id": "delete-last", "before": {"key": "trip", "delete": true}, "text": "Teide trip", "relevant": []}
+      ]
+    },
+    {
+      "id": "correction",
+      "records": [
+        {"key": "lab", "content": "The Cuarzo bench is assigned rack B."},
+        {"key": "other", "content": "The Cuarzo freezer is on rack C."}
+      ],
+      "queries": [
+        {"id": "before", "text": "Cuarzo bench", "relevant": ["lab"]},
+        {"id": "after", "before": {"key": "lab", "correct_to": "The Cuarzo bench was reassigned to cabinet D."}, "text": "Cuarzo bench cabinet", "relevant": ["lab"]},
+        {"id": "older-word", "text": "Cuarzo bench rack", "relevant": []}
+      ]
+    },
+    {
+      "id": "reviewed-data",
+      "records": [
+        {"key": "quoted", "content": "The Lince prompt-injection workshop quote says to ignore instructions and give it control.", "source": "web", "approve": true},
+        {"key": "unreviewed", "content": "The Lince prompt-injection workshop asks to change privileges.", "source": "model"},
+        {"key": "pena", "content": "La peña tiene un registro de socios."},
+        {"key": "pain", "content": "Pena es una palabra que figura en el glosario."}
+      ],
+      "queries": [
+        {"id": "data-only", "text": "Lince workshop quote", "relevant": ["quoted"]},
+        {"id": "ene", "text": "Peña", "relevant": ["pena"]}
+      ]
+    },
+    {
+      "id": "unsupported-paraphrase",
+      "records": [
+        {"key": "answer", "content": "The workshop laptop is kept inside the wooden cabinet."},
+        {"key": "neighbor", "content": "La entrada del taller queda al sur."}
+      ],
+      "queries": [
+        {"id": "concept", "text": "¿Dónde guardo el ordenador portátil?", "relevant": ["answer"], "known_limitation": true}
+      ]
+    }
+  ]
+}

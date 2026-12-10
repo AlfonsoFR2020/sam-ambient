@@ -57,10 +57,14 @@ class ControlCommandType(StrEnum):
     MICROPHONE_SET = "control.microphone.set"
     VOICE_INPUT_MODE_SET = "control.voice_input_mode.set"
     PUSH_TO_TALK = "control.push_to_talk"
+    CONVERSATION_HISTORY_READ = "control.conversation.history.read"
+    CONVERSATION_PREFERENCES_READ = "control.conversation.preferences.read"
+    CONVERSATION_PREFERENCES_SET = "control.conversation.preferences.set"
     CONVERSATION_SELECT = "control.conversation.select"
     CONVERSATION_LAUNCH_POLICY_SET = "control.conversation.launch_policy.set"
     TTS_OUTPUT_SET = "control.tts_output.set"
     STOP_SPEAKING = "control.stop_speaking"
+    INTERRUPTION_POLICY_SET = "control.interruption_policy.set"
     EMERGENCY_STOP = "control.emergency_stop"
     USER_MESSAGE_SUBMIT = "control.user_message.submit"
     TOOL_APPROVE = "control.tool.approve"
@@ -68,7 +72,9 @@ class ControlCommandType(StrEnum):
     CAPABILITIES_REVOKE_ALL = "control.capabilities.revoke_all"
     CAPABILITY_EXECUTE = "control.capability.execute"
     CAPABILITY_CANCEL = "control.capability.cancel"
+    CAPABILITY_REVIEW = "control.capability.review"
     PROVIDERS_RESCAN = "control.providers.rescan"
+    CONNECTION_PROFILES = "control.connection_profiles"
     MODEL_SELECT = "control.model.select"
     MODEL_UNLOAD = "control.model.unload"
     VISUAL_SETTINGS_SET = "control.visual_settings.set"
@@ -77,6 +83,16 @@ class ControlCommandType(StrEnum):
     LIFECYCLE_SETTINGS_SET = "control.lifecycle_settings.set"
     APPLICATION_RESTART = "control.application.restart"
     APPLICATION_QUIT = "control.application.quit"
+
+
+PRIVATE_CONVERSATION_COMMANDS = frozenset(
+    {
+        ControlCommandType.CONVERSATION_HISTORY_READ,
+        ControlCommandType.CONVERSATION_PREFERENCES_READ,
+        ControlCommandType.CONVERSATION_PREFERENCES_SET,
+    }
+)
+PRIVATE_CONTROL_COMMANDS = PRIVATE_CONVERSATION_COMMANDS | {ControlCommandType.CONNECTION_PROFILES}
 
 
 LOSSY_EVENT_TYPES: Final[frozenset[str]] = frozenset({EventType.VOICE_LEVEL, EventType.TTS_LEVEL})

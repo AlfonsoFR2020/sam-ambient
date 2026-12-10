@@ -110,7 +110,7 @@ describe("protocol state reduction", () => {
       surfaceFlow: 0.4,
     });
     state = reduceProtocolEvent(
-      state,
+      { ...state, pendingCommandIds: ["visual"] },
       event("control.acknowledged", 2, {
         command_id: "visual",
         visual_settings: { ...payload, quality: "low" },
@@ -129,8 +129,9 @@ describe("protocol state reduction", () => {
     );
     expect(state.audioSettings).toEqual({ inputGain: 0.5, outputGain: 1.5 });
     state = reduceProtocolEvent(
-      state,
+      { ...state, pendingCommandIds: ["audio"] },
       event("control.acknowledged", 2, {
+        command_id: "audio",
         audio_settings: { input_gain: 1, output_gain: 0 },
       }),
     );
@@ -147,8 +148,9 @@ describe("protocol state reduction", () => {
     );
     expect(state.lifecycleSettings).toEqual({ modelOnExit: "keep", providerOnExit: "keep" });
     state = reduceProtocolEvent(
-      state,
+      { ...state, pendingCommandIds: ["lifecycle"] },
       event("control.acknowledged", 2, {
+        command_id: "lifecycle",
         lifecycle_settings: {
           model_on_exit: "unload_if_sam_loaded",
           provider_on_exit: "stop_if_sam_started",
@@ -726,7 +728,7 @@ describe("protocol state reduction", () => {
     expect(rejected.capabilityAuthorityEpoch).toBe(0);
 
     const acknowledged = reduceProtocolEvent(
-      rejected,
+      { ...rejected, pendingCommandIds: ["revoke-2"] },
       event("control.acknowledged", 11, {
         command_id: "revoke-2",
         command_type: "control.capabilities.revoke_all",

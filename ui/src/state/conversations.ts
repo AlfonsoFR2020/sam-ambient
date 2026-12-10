@@ -5,6 +5,16 @@ const object = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+
+/** Local paging of already received text, never a history fetch or a retention policy. */
+export function historyPage(entries: readonly TranscriptEntry[], end?: number) {
+  const boundary =
+    end === undefined || !Number.isFinite(end)
+      ? entries.length
+      : Math.max(0, Math.min(entries.length, Math.floor(end)));
+  const start = Math.max(0, boundary - 50);
+  return { start, end: boundary, entries: entries.slice(start, boundary) };
+}
 const id = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 128 && value.trim() === value;
 
@@ -69,7 +79,7 @@ export function conversationSnapshot(event: ProtocolEvent):
       truncated: item.truncated === true,
     });
   }
-  const retained: { id: string; messageCount: number }[] = [];
+  const retained: { id: string; messageCount: number; updatedAtMs?: number }[] = [];
   const retainedIds = new Set<string>();
   for (const raw of data.retained) {
     const item = object(raw);
@@ -83,13 +93,23 @@ export function conversationSnapshot(event: ProtocolEvent):
     )
       return;
     retainedIds.add(item.session_id);
-    retained.push({ id: item.session_id, messageCount: item.message_count });
+    retained.push({
+      id: item.session_id,
+      messageCount: item.message_count,
+      ...(typeof item.updated_at_ms === "number" &&
+      Number.isSafeInteger(item.updated_at_ms) &&
+      item.updated_at_ms >= 0 &&
+      item.updated_at_ms <= 8_640_000_000_000_000
+        ? { updatedAtMs: item.updated_at_ms }
+        : {}),
+    });
   }
   if (!data.incomplete_turns.every(id)) return;
   let provisionalTranscript: UiState["provisionalTranscript"] = null;
   const draft = object(data.draft);
   if (
     draft &&
+    !seen.has(`${event.session_id}:${draft.turn_id}:assistant`) &&
     id(draft.turn_id) &&
     id(draft.generation_id) &&
     typeof draft.text === "string" &&
@@ -108,6 +128,7 @@ export function conversationSnapshot(event: ProtocolEvent):
         ...partial,
         id: `${event.session_id}:${draft.turn_id}:draft`,
         interrupted: draft.interrupted === true,
+        uncommitted: true,
       });
     else provisionalTranscript = partial;
   }
@@ -116,6 +137,7 @@ export function conversationSnapshot(event: ProtocolEvent):
       runtimeId: data.runtime_id,
       revision: data.revision,
       persistent: data.persistent === true,
+      ...(data.history_read === true ? { historyReadable: true } : {}),
       launchPolicy: data.launch_policy,
       retained,
       incompleteTurns: data.incomplete_turns.length,
@@ -154,10 +176,28 @@ export function conversationBlockReason(state: UiState): string | undefined {
     return "Finish or stop current work before switching.";
   if (state.microphoneEnabled && state.voiceInput?.mode !== "push_to_talk")
     return "Mute ordinary microphone input before switching.";
-  if (
-    state.voiceInput &&
-    ["starting", "capturing", "finalizing", "unavailable"].includes(state.voiceInput.state)
-  )
+  if (state.voiceInput && ["starting", "capturing", "finalizing"].includes(state.voiceInput.state))
     return "Wait for input and capture cleanup to finish.";
+  // Unavailable also means a valid text-only runtime with no capture adapter.
+  // Actual retained capture/tool leases are still admitted by the core, not UI.
+  return;
+}
+
+/** Presentation/admission guard only. Does not infer readiness from inventory or ACK. */
+export function typedRequestBlockReason(state: UiState, reviewDraft = false): string | undefined {
+  if (state.connection !== "connected")
+    return "Reconnect and wait for current model status before sending.";
+  if (state.applicationStopped || state.pendingShutdownId)
+    return "Sam is stopping or stopped. This request has not been sent.";
+  if (!state.sessionId || state.providerDiscovery.status === "stale")
+    return "Wait for Sam to confirm the current conversation and model after connecting.";
+  if (reviewDraft) return "Review this draft for the current conversation before sending.";
+  if (state.startupLifecycle === "unloading_model")
+    return "Wait for the active model unload before sending a request.";
+  if (state.startupLifecycle === "loading_model" && !state.model)
+    return "Wait for the model change to finish; a selection or acknowledgment is not readiness.";
+  if (!state.model)
+    return "Choose and load a conversational model before sending. Typed input does not require a microphone.";
+  // A scan can coexist with a valid route; a new typed turn can supersede a response.
   return;
 }

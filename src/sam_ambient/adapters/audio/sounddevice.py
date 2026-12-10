@@ -65,6 +65,20 @@ class _OutputStream(Protocol):
     def close(self) -> Any: ...
 
 
+async def _finish_close(close: Callable[[], None]) -> None:
+    closing = asyncio.create_task(asyncio.to_thread(close))
+    interrupted = False
+    while not closing.done():
+        try:
+            await asyncio.shield(closing)
+        except asyncio.CancelledError:
+            # Keep the stream owned until the physical close finishes.
+            interrupted = True
+    await closing
+    if interrupted:
+        raise asyncio.CancelledError
+
+
 class SoundDeviceCapture:
     """Read fixed PCM frames without an application-level polling loop."""
 
@@ -141,28 +155,23 @@ class SoundDeviceCapture:
             raise AudioDeviceError(f"audio input failed: {error}") from error
         finally:
             remove_callback()
-            closing = asyncio.create_task(asyncio.to_thread(self._close_safely, stream))
-            interrupted = False
-            while not closing.done():
-                try:
-                    await asyncio.shield(closing)
-                except asyncio.CancelledError:
-                    # A second cancel must not release the capture lease while
-                    # the existing stream is still closing in its worker.
-                    interrupted = True
-            await closing
-            if interrupted:
-                raise asyncio.CancelledError
+            await _finish_close(lambda: self._close_safely(stream))
 
     @staticmethod
     def _bind_abort(
         cancellation: CancellationToken,
-        stream: _InputStream,
+        stream: _InputStream | _OutputStream,
     ) -> Callable[[], None]:
         task = asyncio.current_task()
         loop = asyncio.get_running_loop()
         if task is None:
-            raise RuntimeError("audio capture requires an asyncio task")
+            raise RuntimeError("audio I/O requires an asyncio task")
+
+        active = True
+
+        def wake() -> None:
+            if active:
+                task.cancel()
 
         def abort(_reason: str) -> None:
             try:
@@ -170,12 +179,20 @@ class SoundDeviceCapture:
             except Exception:
                 pass
             finally:
-                loop.call_soon_threadsafe(task.cancel)
+                loop.call_soon_threadsafe(wake)
 
-        return cancellation.add_callback(abort)
+        detach = cancellation.add_callback(abort)
+
+        def unbind() -> None:
+            nonlocal active
+            # A scheduled wake belongs to the active I/O phase, not cleanup.
+            active = False
+            detach()
+
+        return unbind
 
     @staticmethod
-    def _close_safely(stream: _InputStream) -> None:
+    def _close_safely(stream: _InputStream | _OutputStream) -> None:
         try:
             stream.abort()
         except Exception:
@@ -183,7 +200,7 @@ class SoundDeviceCapture:
         stream.close()
 
     @staticmethod
-    def _close_only(stream: _InputStream) -> None:
+    def _close_only(stream: _InputStream | _OutputStream) -> None:
         stream.close()
 
 
@@ -291,7 +308,7 @@ class SoundDeviceOutput:
             close = (
                 SoundDeviceCapture._close_only if completed else SoundDeviceCapture._close_safely
             )
-            await asyncio.shield(asyncio.to_thread(close, stream))
+            await _finish_close(lambda: close(stream))
 
 
 def _sounddevice_dtype(sample_format: SampleFormat) -> str:

@@ -71,7 +71,7 @@ release context) and `50470506277b23324c5793e3ff0b920a6f7df21e` (checker lint).
 The latter is an ordinary follow-up, not rewritten history. From released main the
 branch has three linear commits and **15 documentation/tooling paths**, individually
 allowlisted. No runtime, UI, dependency, workflow, generated frontend or version
-change is present. [Exact branch/file/CI proof](evidence/ptt-vd/public-docs-branch.json).
+change is present. Exact branch/file/CI proof.
 
 [Draft PR #7](https://github.com/AlfonsoFR2020/sam-ambient/pull/7) is pushed and open
 against main at `5047050`. It is **not merge-ready**: Ubuntu quality fails unchanged
@@ -146,7 +146,7 @@ were made. The integrated connected skin/IV-C remain graphically unverified.
 
 ## Executed checks, failures and final assets
 
-[Checks and per-file counts](evidence/ptt-vd/checks.json) record **189 distinct Python
+Checks and per-file counts record **189 distinct Python
 passes** (174 core/adjacent/requirements/checker plus 15 disjoint original public-doc
 cases) and **165 frontend passes** in 13 Node test files. Focused and release-profile
 repeats are not added. All final cases passed, none skipped. The latest core batch
@@ -172,11 +172,11 @@ directories, with no install, OS setting, permission weakening or false pass cou
 
 Two actual canonical production builds completed. The first at `aca1977` was
 superseded after the final focus regression was reproduced; its hash proof is
-[preserved](evidence/ptt-vd/frontend-assets-pre-focus-fix.json). The necessary second
+preserved. The necessary second
 build executes unchanged package script `tsc -b && vite build` with installed tools
 and network disabled. No package-manager shim/toolchain is installed or reconfigured.
 It completed in 3.77 seconds including type/build steps; Vite transformed 84 modules
-in 761 ms without warnings. [Current asset proof](evidence/ptt-vd/frontend-assets.json):
+in 761 ms without warnings. Current asset proof:
 
 - Source commit `231fb7da26b5d777cf50b65c5fe8e6df3285eb08`, source dirty **false**.
 - 66 inputs, LF digest `01243fcf5ddd6a78656e629b8cce3b246242ba677e3743d00f5ecb71130127f9`.
@@ -189,7 +189,7 @@ The closure changes only documents/assets after that build, not its source input
 
 Release-profile audit resolves 102 local links in 18 pages and confirms the 15-path
 release diff; its 14 checker tests pass again in the public worktree (not additional
-distinct cases). The [final integrity proof](evidence/ptt-vd/closure-integrity.json)
+distinct cases). The final integrity proof
 checks 21 prominent dev pages plus five closure/contract pages. Both SVGs
 match the generator byte-for-byte after LF normalization; XML, metadata, IDs, bounds,
 directed endpoints, intersections and minimum declared contrast (6.64:1) pass.

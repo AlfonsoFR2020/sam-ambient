@@ -150,7 +150,8 @@ def test_windows_wrapper_keeps_failed_environment_message(tmp_path):
         timeout=10,
     )
     assert result.returncode == 1
-    assert "source environment is not ready" in result.stdout
+    assert 'could not find ".venv\\Scripts\\python.exe"' in result.stdout
+    assert "uv sync --locked" in result.stdout
     assert "never installs or updates dependencies" in result.stdout
 
 

@@ -2,6 +2,98 @@
 
 ## Unreleased
 
+### v0.3.0 experimental candidate
+
+The approved artifact scope is Windows-first source, Python wheel, source
+distribution and checksums. Candidate verification is still in progress.
+
+- **Organic Presence.** Living Surface remains the default. Film, atmosphere and
+  material treatments are opt-in. Suspended films lift along both flanks from a
+  short attachment. More visible particles is an experimental High WebGL
+  comparison. Reduced Motion keeps deliberate pointer drag available.
+- **Local conversation.** Saved connection profiles identify exact local model
+  routes. Rescan reports the matching request outcome. Incomplete streams stay
+  out of committed answers. Saved History supports read-only inspection and
+  restores focus on close. Conversation identity, reply language and personal
+  instructions apply to future turns.
+- **Reviewed Memory.** Inspect sources, correct or supersede claims, and record
+  unresolved relationships. Scoped local backups carry verification receipts.
+  Lexical retrieval remains the default.
+- **Console.** Inspect and compare bounded workspace results. Local
+  recommendations use explicitly selected observations. Each proposed action
+  needs separate owner submission. Operational diagnostics include a manual
+  copy fallback.
+- **Upgrade.** Memory schema 3 requires a verified pre-upgrade snapshot and the
+  previous application for rollback. Open a separate copy of the pre-upgrade
+  snapshot with older software. [Upgrade and rollback guide](docs/USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade)
+
+Earlier disposable runs verified migration, rollback and integrated workflows with
+fake inference. Earlier RTX captures cover Suspended films. The candidate still
+needs its independent builds, Windows and RTX runs, genuine bilingual typed
+acceptance, package checks and hosted jobs. Native clipboard, public HTTPS
+browser acceptance, physical speech and genuine embeddings are deferred.
+
+### Earlier development notes
+
+Historical checkpoint notes follow.
+
+
+- S25D–G source adds bounded process retirement, Console workspace identity review, private local connection profiles and turn-scoped speech voice selection. Live Console execution remains disabled.
+
+- S24C/S25 source adds exact local compatible route checks, typed timeout recovery, reviewed Memory navigation and an opt-in authenticated Console simulation. The checked-in frontend bundle remains S24A.
+
+- S10 beta preflight rejects reserved Windows profile names, live storage/app-data
+  overlaps and inherited overrides; a redacted identity/typed-first plan remains
+  read-only. RC1 excludes the historical evidence tree from source distributions.
+
+Local 0.2.6 RC1 (Python `0.2.6rc1`, frontend and native source `0.2.6-rc.1`):
+
+- The source distribution keeps build/test inputs and runtime resources. It
+  excludes historical evidence, nested archives and operational data.
+- The shipped frontend includes the upstream MIT notice for its Tauri JavaScript API.
+- The integrated S12–S18 candidate adds owner conversation preferences, bounded
+  long replies, isolated startup recovery and usable Controls at short window sizes.
+- The experimental V-F9 renderer remains separate. Native and physical acceptance
+  and the publication decision are separate gates.
+
+Cumulative source/Python candidate notes:
+
+- Model setup/recovery beside typed Conversation, clearer current/pending readiness,
+  grouped Controls, keyboard/IME/help and Console/Memory navigation improvements.
+- Authenticated bounded older saved-history reads and inactive-session inspection,
+  separate from deliberate Resume; private replies, signed cursors, revision/epoch
+  fences and no automatic request replay.
+- Explicit saved-session identity, deliberate New/Resume and local history pages;
+  mounted-draft review across context changes, no private draft storage or resend.
+- Console submission/ACK/result/uncertainty correlation and Memory consent/revision/
+  cache retirement; owner/tool authority remains outside model content.
+- Opt-in F8 PTT and run-scoped explicit interruption policy. Ordinary speech and
+  standard interruption remain default; no AEC or reliable physical barge-in claim.
+- C3/C5 retained cleanup ownership and bounded supervisor stop with truthful outcomes;
+  exceptional code-3 behavior still requires owner acceptance. No installer ships.
+- Assistant text is saved before successful completion; injected storage failure
+  reports error without speech, preserves the user request and permits typed recovery.
+- Adapter-originated cancellation retires its matching voice manager; delayed
+  history writes cannot revive a superseded turn. Already-saved text remains saved.
+- Current frontend builds before owner-window CI tests; fingerprints, exact static
+  inventories, exact archive versions and global source-quality gates are checked.
+  S8 also verifies runtime/legal/config archive bytes, package identity and
+  installed-command mappings, and rejects unsafe/private payloads. A read-only beta preflight reports file facts and missing acceptance.
+- Internal Gold, topology Wireframe, Lava, Synthwave and opt-in seeded families
+  have source/CPU/mock evidence only and are not public appearance options.
+  Earlier integrated visual/lifecycle/particle work remains; no V-F6/V-F7/V-F8/V-F9
+  experimental geometry promotion. Historical comparison images are evidence, not artistic approval.
+- Known limits: weak natural-accent STT, false/noise/self-playback reports and some
+  unreproduced stalls, unaccepted visuals and Linux desktop/audio, plus separate
+  native signing/install/cleanup gates. Proposed profile.
+
+- Isolated CONV-07 candidate: explicit opt-in bounded synthesis of committed-answer
+  chunks through one generation-wide output stream. Preserves completed text,
+  metering identity and cancellation; partial audio failures never restart the
+  answer. Whole-answer delivery remains default. [Synthetic evidence and physical
+  acceptance limits](docs/CONV07_INCREMENTAL_DELIVERY.md); no provisional speech,
+  new engine, dependency or production setting.
+
 - V-E retained conversation controls, persisted resume/new-on-launch policy and
   authenticated saved-history/live-draft snapshots. Transactional session revisions
   reject stale work; new contexts preserve prior records and exact route policy.

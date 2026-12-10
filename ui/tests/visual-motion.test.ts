@@ -69,6 +69,41 @@ describe("continuous Visual Engine motion", () => {
     expect(a.paletteContrast).toBe(b.paletteContrast);
   });
 
+  it("can strengthen only the material clocks without jumping when the profile changes", () => {
+    const input = visualInput("idle");
+    const budget = RENDER_BUDGETS.high;
+    const settings = { ...DEFAULT_VISUAL_ENGINE_SETTINGS, surfaceFlow: 0.6 };
+    const strong = { ...settings, strongSurfaceFlow: true };
+    const base = new MotionEvaluator(42);
+    const experiment = new MotionEvaluator(42);
+    const initial = { ...base.evaluate(input, 0, settings, budget) };
+    expect(experiment.evaluate(input, 0, strong, budget)).toEqual({
+      ...initial,
+      surfaceFlowRate: expect.closeTo(initial.surfaceFlowRate * 1.51),
+    });
+    const normal = base.evaluate(input, 25, settings, budget);
+    const boosted = { ...experiment.evaluate(input, 25, strong, budget) };
+    expect(boosted.fieldPhase1 - initial.fieldPhase1).toBeCloseTo(
+      (normal.fieldPhase1 - initial.fieldPhase1) * 1.51,
+    );
+    expect(boosted.fieldTwist1).not.toBe(normal.fieldTwist1);
+    expect(boosted.spin).toBe(normal.spin);
+    expect(boosted.breathPhase).toBe(normal.breathPhase);
+    expect(boosted.paletteBalance).toBe(normal.paletteBalance);
+    expect(boosted.paletteContrast).toBe(normal.paletteContrast);
+    expect(boosted.particlePhase).toBe(normal.particlePhase);
+    expect(experiment.evaluate(input, 25, settings, budget)).toEqual({
+      ...boosted,
+      surfaceFlowRate: normal.surfaceFlowRate,
+    });
+    const stopped = experiment.evaluate(input, 50, { ...strong, surfaceFlow: 0 }, budget);
+    expect(stopped.fieldPhase1).toBe(boosted.fieldPhase1);
+    expect(stopped.fieldTwist1).toBe(boosted.fieldTwist1);
+    const reduced = experiment.evaluate(input, 75, { ...strong, reducedMotion: "on" }, budget);
+    expect(reduced.fieldPhase1).toBe(boosted.fieldPhase1);
+    expect(reduced.fieldTwist1).toBe(boosted.fieldTwist1);
+  });
+
   it("defines distinct state targets without separate clips", () => {
     expect(STATE_TARGETS.listening.opening).toBeGreaterThan(STATE_TARGETS.idle.opening);
     expect(STATE_TARGETS.thinking.opening).toBeLessThan(STATE_TARGETS.idle.opening);
@@ -131,7 +166,7 @@ describe("continuous Visual Engine motion", () => {
     expect(motionRateScale(0)).toBe(0);
     expect(motionRateScale(0.6)).toBeCloseTo(0.6);
     expect(motionRateScale(0.8)).toBeGreaterThan(0.8);
-    expect(motionRateScale(1)).toBeCloseTo(1.8);
+    expect(motionRateScale(1)).toBeCloseTo(2.2);
     expect(motionRateScale(0.59)).toBeLessThan(motionRateScale(0.61));
   });
 

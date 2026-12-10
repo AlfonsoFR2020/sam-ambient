@@ -140,7 +140,7 @@ repetition are recorded with closure below; this is not a full-suite result.
 
 [`rescore_speech_baseline.py`](../scripts/rescore_speech_baseline.py) reads the
 existing approved, generated-corpus reports and exports only aggregate counts and
-input SHA256s. [Committed audit](evidence/speech-vb/offline-baseline-rescore.json)
+input SHA256s. Committed audit
 recomputes 36 historical decoder conditions and four paced sequence reference/text
 pairs with NFC/casefold word edit distance, accents retained, and CER including
 normalized spaces. Cached metric mismatches: **zero**.

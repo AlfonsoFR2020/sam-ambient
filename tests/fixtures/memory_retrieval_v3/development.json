@@ -1,0 +1,38 @@
+{
+  "version": 3,
+  "split": "development",
+  "scenarios": [
+    {
+      "id": "bilingual-paraphrase",
+      "records": [
+        {"key": "guide", "content": "La guía impresa del museo está detrás de la taquilla", "vector": [1, 0, 0, 0]},
+        {"key": "brochure", "content": "La tienda vende un catálogo de carteles antiguos", "vector": [0.25, 0.95, 0, 0]}
+      ],
+      "queries": [
+        {"id": "paper-handout", "text": "Where can I pick up a paper handout for navigating the galleries?", "vector": [1, 0, 0, 0], "relevant": ["guide"]},
+        {"id": "catalogue", "text": "¿Dónde vende la tienda el catálogo de carteles?", "vector": [0, 1, 0, 0], "relevant": ["brochure"]}
+      ]
+    },
+    {
+      "id": "same-term-two-concepts",
+      "records": [
+        {"key": "shore", "content": "The canoe mooring is under the old willow on the river bank", "vector": [1, 0, 0, 0]},
+        {"key": "finance", "content": "The bank branch on Duke Street closes at five", "vector": [0.12, 0.99, 0, 0]}
+      ],
+      "queries": [
+        {"id": "bank-boats", "text": "¿Dónde atamos la embarcación al terminar?", "vector": [1, 0, 0, 0], "relevant": ["shore"]},
+        {"id": "bank-music", "text": "What synthesizer preset bank do I use for strings?", "vector": [0, 0, 1, 0], "relevant": []}
+      ]
+    },
+    {
+      "id": "owner-provenance",
+      "records": [
+        {"key": "owner", "content": "Our spare battery is kept in the top drawer beside the printer", "vector": [0, 1, 0, 0]},
+        {"key": "duplicate", "source": "conversation", "approve": true, "content": "Our spare battery is kept in the top drawer beside the printer", "vector": [0, 1, 0, 0]}
+      ],
+      "queries": [
+        {"id": "owner-dedup", "text": "¿Dónde está el repuesto para cuando se agote la pila?", "vector": [0, 1, 0, 0], "relevant": ["owner"]}
+      ]
+    }
+  ]
+}

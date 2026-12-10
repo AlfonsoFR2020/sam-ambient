@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from typing import Protocol, runtime_checkable
 
+from sam_ambient.core.cleanup import CleanupOutcome
 from sam_ambient.core.turns import CancellationToken
 from sam_ambient.core.voice.models import (
     AudioFrame,
@@ -79,4 +80,4 @@ class TextToSpeech(Protocol):
         cancellation: CancellationToken,
     ) -> AsyncIterator[AudioFrame]: ...
 
-    async def aclose(self) -> None: ...
+    async def aclose(self) -> CleanupOutcome | None: ...

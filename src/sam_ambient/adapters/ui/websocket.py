@@ -20,6 +20,7 @@ from sam_ambient.core.protocol import (
     ProtocolError,
     ProtocolEvent,
 )
+from sam_ambient.core.protocol.models import PRIVATE_CONTROL_COMMANDS
 from sam_ambient.diagnostic_log import diagnostic
 
 DEFAULT_UI_BRIDGE_HOST = "127.0.0.1"
@@ -199,6 +200,16 @@ class WebSocketCoreBridge:
                 await socket.close(1002, str(error)[:120])
                 return
             acknowledgement = await self.controls.dispatch(command, owner_connection=connection)
+            if command.type in PRIVATE_CONTROL_COMMANDS:
+                # Private read results must never enter the shared event broadcaster.
+                if not connection.active or not owner.active:
+                    return
+                try:
+                    async with asyncio.timeout(1):
+                        await socket.send(acknowledgement.to_json())
+                except (ConnectionClosed, TimeoutError):
+                    return
+                continue
             if acknowledgement.payload.get("application_stopping") is True:
                 # Deliver the direct-user acknowledgement before shutting down the bridge.
                 stopping = ProtocolEvent(

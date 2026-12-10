@@ -1,5 +1,7 @@
 # Sam UI
 
+Check [current build provenance](../docs/STATE.md) before comparing screenshots or testing a source feature. The checked frontend follows the current private provenance receipt. Build and browser execution require separate authorization in the private development checkout.
+
 The browser-testable React/TypeScript frontend consumes protocol v1 events
 through `ProtocolTransport`; presentation code has no direct Tauri dependency.
 `TauriLocalTransport` accepts a small native event-source bridge that the future

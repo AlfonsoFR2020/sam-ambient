@@ -70,6 +70,38 @@ def test_context_is_bounded_excludes_foreign_and_current_turn(tmp_path):
     asyncio.run(scenario())
 
 
+def test_context_keeps_complete_older_turn_when_newer_answer_exceeds_budget(tmp_path):
+    async def scenario():
+        runtime = SamRuntime(
+            FakeProvider(), RuntimeConfig(tmp_path, state_db=tmp_path / "state.db")
+        )
+        try:
+            rows = [
+                ("retained-reply", "assistant", "An unpaired retained assistant message"),
+                ("topic", "user", "The observatory is Violet Ridge."),
+                ("topic", "assistant", "I can use that observatory."),
+                ("long", "user", "A different request"),
+                ("long", "assistant", "x" * 6_001),
+                ("unanswered", "user", "My last committed request"),
+            ]
+            for idx, (turn, role, text) in enumerate(rows):
+                runtime.state.append(
+                    session_id=runtime.session_id,
+                    turn_id=turn,
+                    role=role,
+                    content=text,
+                    committed_at_ms=idx,
+                )
+            context = await runtime._conversation_context(runtime.session_id, "current")
+            assert [(message.role.value, message.content) for message in context] == [
+                (role, text) for turn, role, text in rows if turn in {"topic", "unanswered"}
+            ]
+        finally:
+            await runtime.close()
+
+    asyncio.run(scenario())
+
+
 def test_voice_start_waits_for_committed_state_before_monitor(tmp_path):
     async def scenario():
         runtime = SamRuntime(

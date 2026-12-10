@@ -20,6 +20,7 @@ def checkout(tmp_path):
     scripts.mkdir(parents=True)
     for name in ("Start Sam.cmd", "Diagnose Sam.cmd"):
         shutil.copyfile(root / name, location / name)
+    shutil.copyfile(executable.with_name("python.exe"), scripts / "python.exe")
     shutil.copyfile(executable, scripts / executable.name)
     hooks = tmp_path / "isolated hooks"
     hooks.mkdir()
@@ -81,6 +82,26 @@ def execute(checkout, name, arguments):
         timeout=10,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows CMD launcher")
+@pytest.mark.parametrize("has_python", [False, True])
+def test_missing_environment_identifies_checkout_and_recovery(tmp_path, has_python):
+    checkout = tmp_path / "Sam checkout with spaces & punctuation"
+    checkout.mkdir()
+    source = Path(__file__).resolve().parents[2] / "Start Sam.cmd"
+    shutil.copyfile(source, checkout / source.name)
+    if has_python:
+        scripts = checkout / ".venv/Scripts"
+        scripts.mkdir(parents=True)
+        (scripts / "python.exe").touch()  # The wrapper should never execute this fixture.
+    result = execute((checkout, os.environ.copy()), source.name, "")
+    assert result.returncode == 1, result.stdout + result.stderr
+    missing = "sam-ambient.exe" if has_python else "python.exe"
+    assert f'".venv\\Scripts\\{missing}"' in result.stdout
+    assert f'"{checkout}"' in result.stdout
+    assert "uv sync --locked" in result.stdout
+    assert "Starting Sam" not in result.stdout
 
 
 @pytest.mark.parametrize(

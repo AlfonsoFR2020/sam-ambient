@@ -2,6 +2,7 @@ import type { BackendFactory, RendererBackend, RendererKind } from "./backend";
 import { CanvasBackend } from "./canvas";
 import { AdaptiveQualityGovernor } from "./governor";
 import { OrbInteraction } from "./interaction";
+import type { LivingPreview } from "./living-preview";
 import { MotionEvaluator } from "./motion";
 import { effectivePixelRatio, type RenderBudget, resolveRenderBudget } from "./quality";
 import { resolveVisualEngineSettings } from "./settings";
@@ -17,6 +18,7 @@ const circularDistance = (a: number, b: number): number => {
 export interface VisualEngineOptions {
   readonly settings?: Partial<VisualEngineSettings>;
   readonly seed?: number;
+  readonly preview?: LivingPreview;
   readonly clock?: () => number;
   readonly requestFrame?: (callback: FrameRequestCallback) => number;
   readonly cancelFrame?: (handle: number) => void;
@@ -32,6 +34,7 @@ export interface VisualDiagnosticEvent {
 
 export interface VisualDiagnosticSnapshot {
   readonly renderer: RendererKind;
+  readonly browserRenderer?: string;
   readonly fallbackReason?: string;
   readonly quality: RenderBudget["quality"];
   readonly qualityPolicy: VisualEngineSettings["quality"];
@@ -79,6 +82,8 @@ export class VisualEngine {
   private visible = true;
   private intersecting = true;
   private frame = 0;
+  private frameEpoch = 0;
+  private lifecycleEpoch = 0;
   private restorationFrame = 0;
   private lastDraw = 0;
   private lastStaticDraw = -Infinity;
@@ -120,7 +125,23 @@ export class VisualEngine {
     this.requestFrame = options.requestFrame ?? ((callback) => requestAnimationFrame(callback));
     this.cancelFrame = options.cancelFrame ?? ((handle) => cancelAnimationFrame(handle));
     this.createCanvas = options.createCanvas ?? (() => document.createElement("canvas"));
-    this.backendFactory = options.backendFactory ?? defaultFactory;
+    const preview = options.preview ?? "reference";
+    this.backendFactory =
+      options.backendFactory ??
+      ((canvas, kind, budget, settings, seed, motion) =>
+        kind === "webgl2" && preview !== "reference"
+          ? createWebGLBackend(
+              canvas,
+              budget,
+              settings,
+              seed,
+              motion,
+              "living-connected",
+              undefined,
+              preview,
+            )
+          : defaultFactory(canvas, kind, budget, settings, seed, motion));
+
     this.reducedMotionMedia =
       typeof matchMedia === "undefined"
         ? undefined
@@ -222,6 +243,7 @@ export class VisualEngine {
       this.contextLosses = 0;
     }
     if (!next.enabled) {
+      this.lifecycleEpoch++;
       if (this.restorationFrame) this.cancelFrame(this.restorationFrame);
       this.restorationFrame = 0;
       this.releaseBackend();
@@ -262,27 +284,28 @@ export class VisualEngine {
   }
 
   beginInteraction(x: number, y: number, now = this.clock()): void {
-    if (this.reducedMotion() || !this.hasLiveAvailability(this.input)) return;
+    if (!this.hasLiveAvailability(this.input)) return;
     this.interaction.begin(x, y, now);
     this.motion.setPointerHolding(true);
   }
 
   moveInteraction(x: number, y: number, now = this.clock()): void {
-    if (this.reducedMotion() || !this.hasLiveAvailability(this.input)) return;
+    if (!this.hasLiveAvailability(this.input)) return;
     if (!this.interaction.move(x, y, now)) return;
     this.pushOrientation();
     this.lastQuaternion.set(this.interaction.orientationQuaternion());
     this.hasLastQuaternion = true;
-    this.renderBackend(now);
+    if (this.reducedMotion()) this.requestStaticRender();
+    else this.renderBackend(now);
   }
 
   endInteraction(): void {
     this.motion.setPointerHolding(false);
-    if (this.reducedMotion() || !this.hasLiveAvailability(this.input)) {
+    if (!this.hasLiveAvailability(this.input)) {
       this.interaction.cancel();
       return;
     }
-    this.interaction.end(this.reducedMotion(), this.settings.motionIntensity);
+    this.interaction.end(this.reducedMotion(), this.settings.motionIntensity, this.clock());
   }
 
   cancelInteraction(): void {
@@ -309,6 +332,7 @@ export class VisualEngine {
     const orientation = this.interaction.snapshot();
     return {
       renderer: this.rendererKind,
+      browserRenderer: this.backend?.browserRenderer,
       fallbackReason: this.host?.dataset.samFallbackReason,
       quality: this.budget.quality,
       qualityPolicy: this.settings.quality,
@@ -340,8 +364,9 @@ export class VisualEngine {
   }
 
   dispose(): void {
+    this.lifecycleEpoch++;
     this.motion.setPointerHolding(false);
-    if (this.frame) this.cancelFrame(this.frame);
+    this.cancelTick();
     if (this.restorationFrame) this.cancelFrame(this.restorationFrame);
     this.frame = 0;
     this.restorationFrame = 0;
@@ -477,7 +502,7 @@ export class VisualEngine {
       }
       this.lastDraw = now;
     }
-    this.frame = this.requestFrame(this.tick);
+    this.scheduleTick();
   };
 
   private shouldAnimate(): boolean {
@@ -506,8 +531,7 @@ export class VisualEngine {
 
   private syncLoop(): void {
     if (!this.shouldAnimate()) {
-      if (this.frame) this.cancelFrame(this.frame);
-      this.frame = 0;
+      this.cancelTick();
       if (!this.canDraw()) {
         this.motion.pauseClock();
         this.lastDraw = 0;
@@ -515,7 +539,20 @@ export class VisualEngine {
       }
       return;
     }
-    if (!this.frame) this.frame = this.requestFrame(this.tick);
+    if (!this.frame) this.scheduleTick();
+  }
+
+  private cancelTick(): void {
+    this.frameEpoch++;
+    if (this.frame) this.cancelFrame(this.frame);
+    this.frame = 0;
+  }
+
+  private scheduleTick(): void {
+    const epoch = ++this.frameEpoch;
+    this.frame = this.requestFrame((now) => {
+      if (epoch === this.frameEpoch) this.tick(now);
+    });
   }
 
   private resizeFromHost(): void {
@@ -607,7 +644,9 @@ export class VisualEngine {
     this.requestStaticRender();
     if (this.contextLosses <= 2) {
       if (this.restorationFrame) this.cancelFrame(this.restorationFrame);
+      const epoch = this.lifecycleEpoch;
       this.restorationFrame = this.requestFrame(() => {
+        if (epoch !== this.lifecycleEpoch) return;
         this.restorationFrame = 0;
         if (!this.host || !this.settings.enabled) return;
         this.forceCanvas = false;

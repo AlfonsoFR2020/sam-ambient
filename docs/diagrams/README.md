@@ -1,9 +1,16 @@
 # Sam architecture diagrams
 
-These original vector diagrams explain implemented boundaries. The system diagram
-shows shared architectural foundations; the lifecycle diagram describes current
-**unreleased `dev` behavior**, including playback-write observation. Neither image
-is proof of graphical acceptance of Sam's Orb or of real acoustic timing.
+These original V-B vector diagrams (2026-10-22) explain shared implemented
+boundaries. The system diagram shows shared architectural foundations. The
+lifecycle diagram records the V-B behavior, including playback-write observation.
+Use [current architecture](../ARCHITECTURE.md) for v0.3.0 workflows and evidence.
+
+S8 scope note: the editable source and SVGs remain unchanged. The S8 candidate
+adds S1 save-before-completion, S7 authenticated bounded private history reads and
+inactive inspection, plus internal shader experiments and C5 cleanup detail that
+these overview nodes do not enumerate. No separate history service or new authority
+path exists. See [current architecture](../ARCHITECTURE.md) for those details.
+Structural source checks are not a newly rendered/readability acceptance.
 
 ## System architecture and trust boundaries
 

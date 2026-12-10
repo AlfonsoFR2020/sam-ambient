@@ -304,3 +304,76 @@ describe("session transport epochs, admission and owner controls", () => {
     expect(conversationBlockReason({ ...state, connection: "offline" })).toContain("Reconnect");
   });
 });
+
+it("correlates private preference replies without publishing persona to shared state", async () => {
+  const { transport, client } = await connected();
+  try {
+    const pending = client.conversationPreferences();
+    await flush();
+    const request = transport.sent.at(-1);
+    expect(request?.type).toBe("control.conversation.preferences.read");
+    const view = {
+      revision: 2,
+      persistent: true,
+      effective: {
+        reply_language: "es-ES",
+        response_style: "concise",
+        persona: "private example",
+        speech_voice: "installed example",
+        assistant_name: "Local alias",
+        preferred_address: "Private address",
+      },
+      sources: {
+        reply_language: "explicit TOML",
+        response_style: "saved",
+        persona: "saved",
+        speech_voice: "saved",
+        assistant_name: "explicit TOML",
+        preferred_address: "saved",
+      },
+      speech_voices: {
+        status: "available",
+        voices: [{ id: "installed example", locale: "es-ES" }],
+      },
+    };
+    function reply(commandId?: string) {
+      transport.observers[0].onEvent({
+        ...ready(),
+        type: "control.acknowledged",
+        monotonic_ms: 101,
+        payload: {
+          command_id: commandId,
+          command_type: request?.type,
+          conversation_preferences: view,
+        },
+      });
+    }
+    reply("foreign");
+    reply(request?.command_id);
+    const { speech_voices: voiceChoices, ...effectiveView } = view;
+    await expect(pending).resolves.toEqual({
+      ...effectiveView,
+      effective: { ...effectiveView.effective, tone: "neutral" },
+      sources: { ...effectiveView.sources, tone: "default" },
+      voiceChoices,
+      identityAvailable: true,
+    });
+    expect(JSON.stringify(client.getSnapshot())).not.toContain("private example");
+    expect(JSON.stringify(client.getSnapshot())).not.toContain("installed example");
+    expect(JSON.stringify(client.getSnapshot())).not.toContain("Private address");
+    const saving = client.conversationPreferences({
+      expectedRevision: 2,
+      changes: { persona: null },
+    });
+    const rejected = expect(saving).rejects.toThrow("Connection changed");
+    await flush();
+    expect(transport.sent.at(-1)?.payload).toEqual({
+      expected_revision: 2,
+      changes: { persona: null },
+    });
+    transport.observers[0].onDisconnect();
+    await rejected;
+  } finally {
+    client.stop();
+  }
+});

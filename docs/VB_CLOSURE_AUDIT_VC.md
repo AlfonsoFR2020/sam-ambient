@@ -16,7 +16,7 @@ not a rerun of the whole prior validation campaign or new speech/visual acceptan
   `docs/VISUAL_DIRECTION.md` entry. Subsequent staging and the final commit succeeded;
   the clean tree and object inspection independently confirm recovery. No ACL,
   security-software or OS setting is changed by this audit.
-- [File manifest](evidence/closure-vc/vb-committed-files.json) records the 37 V-B
+- File manifest records the 37 V-B
   changed paths and committed blob IDs, including five production modules, tests,
   current/historical documentation, both SVGs, generator and aggregate speech audit.
 - Fresh `git ls-remote --heads origin main dev` confirms remote `dev` equals

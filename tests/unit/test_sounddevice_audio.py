@@ -433,3 +433,26 @@ def test_optional_meter_failure_cannot_abort_delivery():
         assert stream.stopped and not stream.aborted
 
     asyncio.run(scenario())
+
+
+def test_output_token_cancellation_from_last_write_retires_the_stream() -> None:
+    async def scenario() -> None:
+        stream = FakeOutputStream()
+        audio_format = AudioFormat(sample_rate_hz=1_000)
+        output = SoundDeviceOutput(audio_format, stream_factory=lambda **_: stream)
+        token = CancellationToken("observed-stop")
+
+        async def source() -> AsyncIterator[AudioFrame]:
+            yield AudioFrame(audio_format, b"\0" * 80, monotonic_ms=0, sequence=0)
+
+        async def stop_after_first_write(_frame: AudioFrame) -> None:
+            token.cancel("stop_speaking")
+
+        with pytest.raises(OperationCancelled) as stopped:
+            await output.play(source(), token, on_frame=stop_after_first_write)
+        assert stopped.value.cancellation_id == "observed-stop"
+        assert stopped.value.reason == "stop_speaking"
+        assert len(stream.writes) == 1
+        assert stream.aborted and stream.closed and not stream.stopped
+
+    asyncio.run(scenario())

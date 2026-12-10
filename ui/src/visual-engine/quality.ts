@@ -72,7 +72,7 @@ export const RENDER_BUDGETS: Readonly<Record<ResolvedQuality, RenderBudget>> = O
     skinRows: 16,
     skinClearance: 0.004,
     membraneDepthPass: true,
-    particles: 64,
+    particles: 88,
     lights: 3,
     idleFps: 30,
     activeFps: 60,

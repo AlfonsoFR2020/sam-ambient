@@ -1,5 +1,85 @@
 import { expect, test } from "@playwright/test";
 
+test("startup Rescan shows pending and an unchanged unavailable outcome", async ({ page }) => {
+  await page.goto("/?transport=browser");
+  await page.evaluate(() => {
+    const emit = (type: string, ms: number, payload: Record<string, unknown>) =>
+      window.dispatchEvent(
+        new CustomEvent("sam-protocol-event", {
+          detail: { protocol: 1, type, monotonic_ms: ms, session_id: "rescan-test", payload },
+        }),
+      );
+    emit("system.ready", 1, {
+      state: "IDLE",
+      provider_discovery_state: "blocked",
+      model_unavailable_reason: "No local model available",
+    });
+    window.addEventListener("sam-control-command", (event) => {
+      const { command_id, type } = (event as CustomEvent).detail;
+      if (type !== "control.providers.rescan") return;
+      window.addEventListener(
+        "fixture-complete-rescan",
+        () => {
+          emit("control.acknowledged", 2, { command_id, command_type: type, status: "applied" });
+          emit("provider.discovery", 3, {
+            state: "blocked",
+            request_id: command_id,
+            catalog: [],
+            reason: "No local model available",
+          });
+        },
+        { once: true },
+      );
+    });
+  });
+  const card = page.getByRole("complementary", { name: "Sam startup" });
+  await expect(page.locator(".provider-status[data-provider-phase=failed]")).toHaveCount(0);
+  await card.getByRole("button", { name: "Retry / Rescan", exact: true }).click();
+  await expect(
+    card.getByRole("button", { name: "Checking local models…", exact: true }),
+  ).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("fixture-complete-rescan")));
+  await expect(card.getByText("Scan finished. No local models were found.")).toBeVisible();
+  await card.getByRole("button", { name: "Continue in available mode" }).click();
+  await expect(card).toBeHidden();
+});
+
+test("ready window reload retains the chosen preview without replaying startup", async ({
+  page,
+}) => {
+  await page.goto("/?transport=browser");
+  await expect(page.getByRole("complementary", { name: "Sam startup" })).toBeVisible();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("sam-protocol-event", {
+        detail: {
+          protocol: 1,
+          type: "system.ready",
+          monotonic_ms: 1,
+          session_id: "reload-test",
+          payload: { state: "IDLE", provider: "ollama", model: "fixture-chat" },
+        },
+      }),
+    ),
+  );
+  await expect(page.getByRole("complementary", { name: "Sam startup" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Controls", exact: true }).click();
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  const preview = page.getByLabel("Living Surface preview");
+  await preview.selectOption("lifted-mist");
+  await expect(page.getByRole("slider", { name: "Atmosphere density" })).toHaveValue("0.62");
+  await expect(page.getByRole("slider", { name: "Atmosphere diffusion" })).toHaveValue("0.56");
+  await page.getByRole("slider", { name: "Atmosphere density" }).press("ArrowRight");
+  await expect(page.getByRole("slider", { name: "Atmosphere density" })).toHaveValue("0.63");
+  await page.getByRole("button", { name: "Reset preview tuning" }).click();
+  await expect(page.getByRole("slider", { name: "Atmosphere density" })).toHaveValue("0.62");
+  await page.reload();
+  await expect(page.getByRole("complementary", { name: "Sam startup" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Controls", exact: true }).click();
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await expect(preview).toHaveValue("lifted-mist");
+});
+
 test("cold inventory retry remains mounted, allows Rescan and confirms only the latest route", async ({
   page,
 }) => {

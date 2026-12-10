@@ -4,7 +4,27 @@ import {
   EMERGENCY_STOP_TARGETS,
 } from "../protocol/commands";
 import type { ControlCommand, UiState } from "../protocol/types";
+import { resolveRenderBudget } from "../visual-engine/quality";
 import type { VisualEngineSettings } from "../visual-engine/types";
+
+export function audioControlUnavailable(state: UiState): string | undefined {
+  if (state.connection !== "connected")
+    return "Reconnect and wait for current audio settings before changing gain.";
+  if (!state.audioSettings) return "Waiting for the current audio-settings snapshot.";
+  if (state.pendingCommandIds.length)
+    return "A control request is awaiting confirmation. Gain changes are unavailable until it resolves.";
+  return undefined;
+}
+
+export const isGainCommitKey = (key: string): boolean =>
+  ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(
+    key,
+  );
+
+export function configuredVisualBudget(settings: VisualEngineSettings): string {
+  const budget = resolveRenderBudget(settings);
+  return `Requested quality: ${settings.quality}. Configured starting budget: ${budget.quality}, at most ${budget.particles} particles. Auto may adapt and Canvas has no particles.`;
+}
 
 export interface VisualPreferences {
   transcriptVisible: boolean;
@@ -13,7 +33,7 @@ export interface VisualPreferences {
 }
 
 export const DEFAULT_VISUAL_PREFERENCES: VisualPreferences = {
-  transcriptVisible: true,
+  transcriptVisible: false,
   reducedMotion: false,
   brightness: 82,
 };
@@ -33,13 +53,14 @@ export type ControlAction =
   | { type: "conversation.launch_policy.set"; policy: "resume" | "new" }
   | { type: "tts_output.set"; enabled: boolean }
   | { type: "stop_speaking" }
+  | { type: "interruption_policy.set"; policy: "standard" | "explicit_only" }
   | { type: "emergency_stop" }
   | { type: "application.quit" }
   | { type: "application.restart" }
   | { type: "providers.rescan" }
   | { type: "model.select"; provider: string; model: string; remember: boolean }
   | { type: "model.unload"; provider: string; model: string }
-  | { type: "user_message.submit"; text: string }
+  | { type: "user_message.submit"; text: string; workspaceResultIds?: readonly string[] }
   | { type: "tool.approve"; toolCallId: string }
   | { type: "tool.deny"; toolCallId: string }
   | { type: "capabilities.revoke_all" }
@@ -103,6 +124,14 @@ export function commandForAction(
     return createControlCommand(
       "control.tts_output.set",
       { enabled: action.enabled },
+      state,
+      runtime,
+    );
+  }
+  if (action.type === "interruption_policy.set") {
+    return createControlCommand(
+      "control.interruption_policy.set",
+      { policy: action.policy },
       state,
       runtime,
     );
@@ -191,7 +220,14 @@ export function commandForAction(
   if (action.type === "user_message.submit") {
     return createControlCommand(
       "control.user_message.submit",
-      { text: action.text },
+      {
+        text: action.text,
+        ...(action.workspaceResultIds?.length === 1
+          ? { workspace_result_id: action.workspaceResultIds[0] }
+          : action.workspaceResultIds?.length
+            ? { workspace_result_ids: [...action.workspaceResultIds] }
+            : {}),
+      },
       state,
       runtime,
     );

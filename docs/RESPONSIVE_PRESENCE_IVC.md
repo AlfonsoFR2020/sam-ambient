@@ -204,7 +204,7 @@ Production modules changed:
   `status.ts`, `main.tsx`, `styles.css`, `agency/Console.tsx`, `memory/Manager.tsx`.
 - HTML opt-out: `ui/index.html`, `src/sam_ambient/static/index.html`.
 
-[Source manifest](evidence/responsive-presence-IVC/source-manifest.json) provides
+Source manifest provides
 exact paths and LF-normalized hashes. New focused tests are
 `tests/unit/test_playback_visual_lifetime.py`, `test_app_translation.py`,
 `ui/tests/presence.test.ts` and `presence-fixture.test.ts`; existing adapter,

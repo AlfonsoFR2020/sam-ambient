@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 import shutil
 from collections.abc import AsyncIterator, Mapping, Sequence
-from ipaddress import ip_address
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -29,6 +30,9 @@ from sam_ambient.core.providers import (
     ProviderUnavailable,
     ToolSchema,
 )
+from sam_ambient.core.providers.connection_profiles import OllamaGeneration
+from sam_ambient.core.providers.endpoints import is_loopback_host
+from sam_ambient.core.providers.streams import closing_stream
 from sam_ambient.core.turns import CancellationToken
 
 DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
@@ -45,8 +49,16 @@ def normalize_ollama_base_url(value: str) -> str:
     if "://" not in normalized:
         normalized = f"http://{normalized}"
     parsed = urlsplit(normalized)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise ValueError("Ollama base URL must use http or https and include a host")
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Ollama base URL must use http(s) without credentials, query or fragment")
+    _ = parsed.port
     path = parsed.path.rstrip("/")
     if path.endswith("/v1"):
         path = path[:-3]
@@ -64,17 +76,52 @@ class OllamaProvider(LLMProvider):
         timeout_s: float = 120.0,
         discovery_timeout_s: float = 5.0,
         data_boundary: DataBoundary | None = None,
+        generation: OllamaGeneration | None = None,
     ) -> None:
         if timeout_s <= 0 or discovery_timeout_s <= 0:
             raise ValueError("provider timeouts must be positive")
         self.base_url = normalize_ollama_base_url(base_url)
-        self.data_boundary = data_boundary or self._infer_data_boundary(self.base_url)
+        endpoint_boundary = self._infer_data_boundary(self.base_url)
+        if data_boundary is DataBoundary.LOCAL and endpoint_boundary is not DataBoundary.LOCAL:
+            raise ValueError("local Ollama requires a loopback endpoint")
+        self.data_boundary = data_boundary or endpoint_boundary
         self._transport = transport or HttpxJsonTransport(
             trust_env=False,
             verify=self.base_url.startswith("https://"),
         )
         self._timeout_s = timeout_s
         self._discovery_timeout_s = discovery_timeout_s
+        self._generation = generation or OllamaGeneration()
+        self._profile_model: tuple[str, str] | None = None
+
+    @property
+    def generation(self) -> OllamaGeneration:
+        return self._generation
+
+    @staticmethod
+    def _local_digest(row: dict[str, Any], model: str) -> str | None:
+        digest = row.get("digest")
+        tag = model.rsplit(":", 1)[-1].casefold()
+        if (
+            tag == "cloud"
+            or tag.endswith("-cloud")
+            or row.get("remote_host")
+            or row.get("remote_model")
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        ):
+            return None
+        return digest
+
+    async def pin_profile_model(self, model: str, cancellation: CancellationToken) -> None:
+        tags = await self._tag_rows(cancellation)
+        exact = [row for row in tags if (row.get("name") or row.get("model")) == model]
+        digest = self._local_digest(exact[0], model) if len(exact) == 1 else None
+        if self.data_boundary is not DataBoundary.LOCAL or digest is None or self._profile_model:
+            raise ProviderUnavailable(
+                "Ollama did not confirm one local model digest for this alias"
+            )
+        self._profile_model = model, digest
 
     async def health(self, cancellation: CancellationToken) -> ProviderHealth:
         try:
@@ -94,7 +141,7 @@ class OllamaProvider(LLMProvider):
             version=version if isinstance(version, str) else None,
         )
 
-    async def list_models(self, cancellation: CancellationToken) -> list[ModelInfo]:
+    async def _tag_rows(self, cancellation: CancellationToken) -> list[dict[str, Any]]:
         body = await self._request_json(
             "GET",
             "/api/tags",
@@ -106,11 +153,38 @@ class OllamaProvider(LLMProvider):
         if not isinstance(raw_models, list):
             raise ProviderResponseError("Ollama /api/tags returned a non-list models field")
 
+        return [row for row in raw_models if isinstance(row, dict)]
+
+    async def validate_model(self, model: str, cancellation: CancellationToken) -> None:
+        tags = await self._tag_rows(cancellation)
+        cancellation.raise_if_cancelled()
+        if self.data_boundary is DataBoundary.LOCAL and (
+            model.casefold().endswith(":cloud")
+            or model.casefold().endswith("-cloud")
+            or any(
+                (row.get("name") or row.get("model")) == model
+                and (row.get("remote_host") or row.get("remote_model"))
+                for row in tags
+            )
+        ):
+            raise ProviderUnavailable("A remote Ollama alias cannot be used as a local route")
+        if self._profile_model:
+            exact = [row for row in tags if (row.get("name") or row.get("model")) == model]
+            digest = self._local_digest(exact[0], model) if len(exact) == 1 else None
+            if self._profile_model != (model, digest):
+                raise ProviderUnavailable(
+                    "Ollama model identity changed; activate the saved profile again"
+                )
+            return
+        if not any((row.get("name") or row.get("model")) == model for row in tags):
+            raise ProviderUnavailable(
+                "Ollama does not advertise the requested alias. Check it, then Rescan."
+            )
+
+    async def list_models(self, cancellation: CancellationToken) -> list[ModelInfo]:
         models: list[ModelInfo] = []
-        for row in raw_models:
+        for row in await self._tag_rows(cancellation):
             cancellation.raise_if_cancelled()
-            if not isinstance(row, dict):
-                continue
             model_id = row.get("name") or row.get("model")
             if not isinstance(model_id, str) or not model_id:
                 continue
@@ -147,8 +221,11 @@ class OllamaProvider(LLMProvider):
         }
         if tools:
             body["tools"] = [tool.to_openai_wire() for tool in tools]
+        if options := self.generation.request_options():
+            body["options"] = options
 
-        completed = False
+        metadata = None
+        saw_usable_output = False
         try:
             lines = self._transport.stream_lines(
                 "POST",
@@ -158,45 +235,63 @@ class OllamaProvider(LLMProvider):
                 timeout_s=self._timeout_s,
                 cancellation=cancellation,
             )
-            async for line in lines:
-                cancellation.raise_if_cancelled()
-                chunk = self._decode_chunk(line)
-                error = chunk.get("error")
-                if error:
-                    raise ProviderResponseError(f"Ollama stream failed: {str(error)[:500]}")
-                message = chunk.get("message")
-                if isinstance(message, dict):
-                    content = message.get("content")
-                    if isinstance(content, str) and content:
-                        yield ModelEvent(ModelEventKind.TEXT_DELTA, text=content)
-                    tool_calls = message.get("tool_calls")
-                    if isinstance(tool_calls, list):
-                        for tool_call in tool_calls:
-                            if isinstance(tool_call, dict):
-                                yield ModelEvent(ModelEventKind.TOOL_CALL, payload=tool_call)
-                if chunk.get("done") is True:
-                    completed = True
-                    metadata = {
-                        key: chunk[key]
-                        for key in (
-                            "done_reason",
-                            "prompt_eval_count",
-                            "eval_count",
-                            "total_duration",
-                            "load_duration",
-                        )
-                        if key in chunk
-                    }
-                    yield ModelEvent(ModelEventKind.COMPLETED, payload=metadata)
-                    break
+            async with asyncio.timeout(self._timeout_s), closing_stream(lines):
+                async for line in lines:
+                    cancellation.raise_if_cancelled()
+                    chunk = self._decode_chunk(line)
+                    if chunk.get("error") is not None:
+                        raise ProviderResponseError("Ollama reported a stream error")
+                    if chunk.get("done") is True:
+                        reason = chunk.get("done_reason")
+                        if reason is not None and (
+                            not isinstance(reason, str)
+                            or not reason.strip()
+                            or reason in {"error", "cancelled", "canceled", "load", "unload"}
+                        ):
+                            raise ProviderResponseError("Ollama did not finish the chat response")
+                    message = chunk.get("message")
+                    if isinstance(message, dict):
+                        content = message.get("content")
+                        if isinstance(content, str) and content:
+                            saw_usable_output |= bool(content.strip())
+                            yield ModelEvent(ModelEventKind.TEXT_DELTA, text=content)
+                        tool_calls = message.get("tool_calls")
+                        if isinstance(tool_calls, list):
+                            for tool_call in tool_calls:
+                                if isinstance(tool_call, dict):
+                                    saw_usable_output = True
+                                    yield ModelEvent(ModelEventKind.TOOL_CALL, payload=tool_call)
+                    if chunk.get("done") is True:
+                        metadata = {
+                            key: chunk[key]
+                            for key in (
+                                "done_reason",
+                                "prompt_eval_count",
+                                "eval_count",
+                                "total_duration",
+                                "load_duration",
+                            )
+                            if key in chunk
+                        }
+                        break
+        except TimeoutError as error:
+            stage = "its generation deadline" if saw_usable_output else "first usable content"
+            raise ProviderTimeout(f"Ollama stream timed out waiting for {stage}") from error
         except HttpStatusError as error:
             self._raise_http_status(error)
         except HttpTimeoutError as error:
             raise ProviderTimeout(f"Ollama stream timed out: {error}") from error
         except HttpTransportError as error:
             raise ProviderUnavailable(f"Ollama stream unavailable: {error}") from error
-        if not completed:
+        cancellation.raise_if_cancelled()
+        if metadata is None:
             raise ProviderResponseError("Ollama stream ended before a completion marker")
+        if not saw_usable_output:
+            raise ProviderResponseError(
+                "Ollama stream completed without usable text or tool calls; "
+                "retry the request or select a compatible chat model"
+            )
+        yield ModelEvent(ModelEventKind.COMPLETED, payload=metadata)
 
     async def _request_json(
         self,
@@ -293,9 +388,4 @@ class OllamaProvider(LLMProvider):
     @staticmethod
     def _infer_data_boundary(base_url: str) -> DataBoundary:
         host = urlsplit(base_url).hostname or ""
-        if host.lower() == "localhost":
-            return DataBoundary.LOCAL
-        try:
-            return DataBoundary.LOCAL if ip_address(host).is_loopback else DataBoundary.CLOUD
-        except ValueError:
-            return DataBoundary.CLOUD
+        return DataBoundary.LOCAL if is_loopback_host(host) else DataBoundary.CLOUD

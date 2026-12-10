@@ -61,7 +61,27 @@ export type DeviceProfile = "auto" | "mobile_2020" | "low_power" | "desktop" | "
 export type VisualRendererPreference = "auto" | "webgl2" | "canvas2d";
 export type ReducedMotionPreference = "system" | "on" | "off";
 
+export interface LivingPreviewTuning {
+  readonly lift: number;
+  readonly translucency: number;
+  readonly bulges: number;
+  readonly atmosphere: number;
+  readonly diffusion: number;
+}
+
+export const DEFAULT_LIVING_PREVIEW_TUNING: LivingPreviewTuning = Object.freeze({
+  lift: 0.5,
+  translucency: 0.5,
+  bulges: 0.5,
+  atmosphere: 0.62,
+  diffusion: 0.56,
+});
+
 export interface VisualEngineSettings {
+  /** Window-local experimental controls, independent of persisted settings. */
+  readonly previewTuning?: LivingPreviewTuning;
+  readonly strongSurfaceFlow?: boolean;
+  readonly strongerParticles?: boolean;
   readonly enabled: boolean;
   readonly renderer: VisualRendererPreference;
   readonly quality: VisualQuality;

@@ -13,6 +13,7 @@ from sam_ambient.core.protocol import (
     EventType,
 )
 from sam_ambient.core.providers import ProviderRegistry, ProviderRouter, RoutingPolicy
+from sam_ambient.core.storage.sqlite import RuntimeStateError
 from sam_ambient.core.turns import CancellationToken, OperationCancelled, VoiceState
 from sam_ambient.runtime import ProviderRefresh, RuntimeConfig, RuntimeVoiceAdapters, SamRuntime
 from tests.fixtures.conversation_faults import GatedProvider
@@ -280,6 +281,66 @@ def test_partial_failure_is_not_a_committed_answer_and_new_typing_recovers(tmp_p
             provider.release.set()
             await events.close()
             await runtime.close()
+
+    asyncio.run(scenario())
+
+
+def test_assistant_storage_failure_is_terminal_and_next_turn_survives_restart(
+    tmp_path, monkeypatch
+) -> None:
+    async def scenario() -> None:
+        config = RuntimeConfig(tmp_path, model="exact-model", state_db=tmp_path / "turns.sqlite3")
+        provider = GatedProvider("stream")
+        provider.release.set()
+        runtime = SamRuntime(provider, config)
+        events = []
+        runtime.events.add_observer(events.append)
+        append = runtime.state.append
+        fail = False
+
+        def append_or_fail(**record):
+            if fail and record["role"] == "assistant":
+                raise RuntimeStateError("fixture assistant storage failure")
+            return append(**record)
+
+        monkeypatch.setattr(runtime.state, "append", append_or_fail)
+        try:
+            session = runtime.session_id
+            for prompt in ("first", "failed write", "recovered"):
+                fail = prompt == "failed write"
+                generation = runtime.submit_user_message(prompt)
+                await asyncio.wait_for(runtime._active_done.wait(), 2)
+                terminal = [
+                    event
+                    for event in events
+                    if event.generation_id == generation
+                    and event.type in {EventType.MODEL_COMPLETED, EventType.COMPONENT_ERROR}
+                ]
+                assert len(terminal) == 1
+                assert terminal[0].type is (
+                    EventType.COMPONENT_ERROR if fail else EventType.MODEL_COMPLETED
+                )
+                if fail:
+                    assert terminal[0].payload["component"] == "history"
+            before = runtime.state.recent(session_id=session)
+            assert [(r.role, r.content) for r in before] == [
+                ("user", "first"),
+                ("assistant", "answer 1"),
+                ("user", "failed write"),
+                ("user", "recovered"),
+                ("assistant", "answer 3"),
+            ]
+        finally:
+            await runtime.close()
+        restarted = SamRuntime(GatedProvider("stream"), config)
+        try:
+            assert restarted.session_id == session
+            assert restarted.state.recent(session_id=session) == before
+            assert [r.turn_id for r in before if r.content == "failed write"] == (
+                restarted.conversations.snapshot()["incomplete_turns"]
+            )
+        finally:
+            await restarted.close()
 
     asyncio.run(scenario())
 

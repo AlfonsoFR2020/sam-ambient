@@ -118,12 +118,31 @@ def inspect_assets(root: Path) -> dict[str, object]:
     }
 
 
+def verify_companion_assets(root: Path, companion: Path) -> None:
+    """Require identical frontend bytes in the native shell and frozen Python companion."""
+    static = root / "src/sam_ambient/static"
+    frozen = companion / "lib/sam_ambient/static"
+
+    def inventory(directory: Path) -> dict[str, str]:
+        return {
+            file.relative_to(directory).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()
+            for file in directory.rglob("*")
+            if file.is_file()
+        }
+
+    if not static.is_dir() or not frozen.is_dir() or inventory(static) != inventory(frozen):
+        raise ValueError("Native shell and frozen companion frontend inventories differ")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Optional evidence JSON inside the checkout")
+    parser.add_argument("--companion", type=Path, help="Check the frozen native frontend copy")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     result = inspect_assets(root)
+    if args.companion is not None:
+        verify_companion_assets(root, args.companion)
     content = json.dumps(result, indent=2) + "\n"
     if args.output:
         target = args.output.resolve()

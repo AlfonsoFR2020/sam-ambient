@@ -98,6 +98,7 @@ class ConversationView:
             "session_id": self.session_id,
             "revision": self.revision,
             "persistent": self.persistent,
+            "history_read": self.persistent,
             "launch_policy": self.launch_policy,
             "history": history,
             "history_limited": len(history) < len(self.history) or len(self.history) == 50,

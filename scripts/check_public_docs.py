@@ -12,6 +12,7 @@ import json
 import math
 import re
 import subprocess
+import tomllib
 import xml.etree.ElementTree as ET
 from itertools import combinations, pairwise
 from pathlib import Path
@@ -287,7 +288,13 @@ def audit(root, profile, release_base=None):
     require(minimum_contrast >= 4.5, "Diagram text contrast")
     readme = (root / "README.md").read_text(encoding="utf-8")
     require("--branch v0.2.5" in readme and "**Released · v0.2.5**" in readme, "Release pin/status")
-    require("**Future**" in readme and "v0.2.6+" in readme, "Release/dev/future separation")
+    if profile == "release":
+        development_label = "v0.2.6+"
+    else:
+        with (root / "pyproject.toml").open("rb") as stream:
+            version = tomllib.load(stream)["project"]["version"]
+        development_label = f"**Release candidate · v{version}**"
+    require("**Future**" in readme and development_label in readme, "Release/dev/future separation")
     require(
         "0.2.3" not in readme and "remaining hosted Ubuntu" not in readme, "Stale README status"
     )

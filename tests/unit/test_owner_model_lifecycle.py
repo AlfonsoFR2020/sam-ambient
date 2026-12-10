@@ -1,15 +1,15 @@
 """Exact idle model lifecycle, confirmed absence, correlation and route recovery."""
 
 import asyncio
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
 
 from sam_ambient.adapters.local_discovery import (
-    CleanupResult,
-    CleanupStatus,
     Discovery,
     LocalService,
 )
-from sam_ambient.cli import _unload_selected_model
 from sam_ambient.core.protocol import (
     ControlCommand,
     ControlCommandType,
@@ -21,6 +21,53 @@ from sam_ambient.runtime import ProviderRefresh, RuntimeConfig, SamRuntime
 from tests.unit.test_local_controls import RecordingProvider
 
 
+@pytest.mark.parametrize("inventory", ["native_v1", "compatible", "unknown"])
+def test_restart_alias_receipt_cannot_authorize_unloading_a_replacement(
+    tmp_path, monkeypatch, inventory
+):
+    from sam_ambient import cli
+    from sam_ambient.adapters import local_discovery
+    from sam_ambient.core.storage.sqlite import SQLiteSessionStore
+
+    state_db = tmp_path / "state.db"
+    instance = "legacy-instance"
+    SQLiteSessionStore(state_db).remember_instance_resource_ownership(
+        instance, {"lm_studio_models": ["gemma"], "lm_studio_service_started": True}
+    )
+    replacement = LocalService(
+        "lm-studio",
+        local_discovery.LM_STUDIO_URL,
+        "lms",
+        True,
+        ["gemma"],
+        inventory_source=inventory,
+    )
+    snapshot = Discovery([replacement], replacement, "gemma", "externally replaced the old load")
+    provider = RecordingProvider("lm-studio")
+    command = AsyncMock(side_effect=AssertionError("uncertain ownership reached CLI"))
+    monkeypatch.setattr(
+        cli, "discover_provider", AsyncMock(return_value=(provider, "gemma", snapshot))
+    )
+    monkeypatch.setattr(local_discovery, "_local_command", command)
+    monkeypatch.setattr(local_discovery, "probe_service", AsyncMock())
+
+    async def serve(*args, **kwargs):
+        assert kwargs.get("provider_unloader") is None
+        assert not replacement.started_by_sam
+        return local_discovery.LifecycleIntent.QUIT, {
+            "model_on_exit": "unload_if_sam_loaded",
+            "provider_on_exit": "stop_if_sam_started",
+        }
+
+    monkeypatch.setattr(cli, "_serve_runtime", serve)
+    args = SimpleNamespace(
+        root=str(tmp_path), state_db=str(state_db), application_instance_id=instance
+    )
+    assert asyncio.run(cli.run_runtime(args)) == 0
+    assert replacement.models == ["gemma"] and replacement.running
+    command.assert_not_awaited()
+
+
 def test_unload_then_reload_preserves_exact_intent_and_typed_progress(tmp_path):
     async def scenario():
         provider = RecordingProvider("lm-studio")
@@ -28,14 +75,14 @@ def test_unload_then_reload_preserves_exact_intent_and_typed_progress(tmp_path):
         calls = []
 
         async def unload(p, m):
-            calls.append((p, m))
+            calls.append((p.id, m))
             entered.set()
             await release.wait()
             return ProviderRefresh(
                 None,
                 None,
                 "confirmed",
-                ({"id": p, "running": True, "models": [], "installed_models": [m]},),
+                ({"id": p.id, "running": True, "models": [], "installed_models": [m]},),
             )
 
         async def refresh(p, m):
@@ -50,6 +97,7 @@ def test_unload_then_reload_preserves_exact_intent_and_typed_progress(tmp_path):
             provider,
             RuntimeConfig(tmp_path, model="gemma"),
             provider_unloader=unload,
+            provider_unload_allowed=lambda _p, _m: True,
             provider_refresher=refresh,
         )
         try:
@@ -101,7 +149,10 @@ def test_unload_blocks_active_generation_and_failure_preserves_valid_route(tmp_p
             raise RuntimeError("fixture")
 
         runtime = SamRuntime(
-            provider, RuntimeConfig(tmp_path, model="gemma"), provider_unloader=fail
+            provider,
+            RuntimeConfig(tmp_path, model="gemma"),
+            provider_unloader=fail,
+            provider_unload_allowed=lambda _p, _m: True,
         )
         intent = LocalControlIntent(LocalControlKind.UNLOAD_INFERENCE, "lm-studio", "gemma")
         try:
@@ -124,26 +175,28 @@ def test_unload_blocks_active_generation_and_failure_preserves_valid_route(tmp_p
     asyncio.run(scenario())
 
 
-def test_explicit_owner_unload_does_not_claim_or_stop_external_service():
+def test_unowned_unload_leaves_typed_route_available(tmp_path):
     async def scenario():
-        service = LocalService(
-            "lm-studio",
-            "http://127.0.0.1:1234/v1",
-            "lms",
-            True,
-            ["gemma"],
-            installed_models=["gemma"],
+        provider = RecordingProvider("lm-studio")
+
+        async def unexpected_unload(_provider, _alias):
+            pytest.fail("unowned model reached the unloader")
+
+        runtime = SamRuntime(
+            provider,
+            RuntimeConfig(tmp_path, model="gemma"),
+            provider_unloader=unexpected_unload,
         )
-        discovery = Discovery([service], service, "gemma", "fixture")
-
-        async def confirmed(s, m):
-            s.models = []
-            return CleanupResult("model", s.id, CleanupStatus.SUCCEEDED, "confirmed absent")
-
-        with patch("sam_ambient.adapters.local_discovery.unload_owned_model", confirmed):
-            result = await _unload_selected_model([discovery], "lm-studio", "gemma")
-        assert result.model is None and result.catalog[0]["models"] == []
-        assert service.running and not service.started_by_sam
+        try:
+            result = await runtime.execute_local_control(
+                LocalControlIntent(LocalControlKind.UNLOAD_INFERENCE, "lm-studio", "gemma")
+            )
+            assert result.outcome is LocalControlOutcome.UNAVAILABLE
+            runtime.submit_user_message("still available")
+            await asyncio.wait_for(runtime._active_done.wait(), 2)
+            assert provider.models_used == ["gemma"]
+        finally:
+            await runtime.close()
 
     asyncio.run(scenario())
 
@@ -167,6 +220,7 @@ def test_rescan_supersedes_cancelled_unload_without_adopting_its_late_result(tmp
             first,
             RuntimeConfig(tmp_path, model="old-model"),
             provider_unloader=late,
+            provider_unload_allowed=lambda _p, _m: True,
             provider_refresher=refresh,
         )
         try:

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { UiState } from "../protocol/types";
 import { VisualEngine } from "../visual-engine/engine";
 import { VisualInputAdapter } from "../visual-engine/input";
+import type { LivingPreview } from "../visual-engine/living-preview";
 import type { VisualEngineSettings } from "../visual-engine/types";
 import type { AmbientVisualModel } from "./model";
 import { VisualDiagnostics } from "./VisualDiagnostics";
@@ -10,6 +11,7 @@ interface AmbientSceneProps {
   model: AmbientVisualModel;
   state: UiState;
   settings: VisualEngineSettings;
+  preview?: LivingPreview;
   diagnosticsOpen?: boolean;
   commandError?: string;
   onCloseDiagnostics?: () => void;
@@ -20,6 +22,7 @@ export function AmbientScene({
   model,
   state,
   settings,
+  preview = "reference",
   diagnosticsOpen = false,
   commandError,
   onCloseDiagnostics,
@@ -34,14 +37,14 @@ export function AmbientScene({
   const priorCommandError = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!host.current) return;
-    const visualEngine = new VisualEngine({ settings: initialSettings.current });
+    const visualEngine = new VisualEngine({ settings: initialSettings.current, preview });
     engine.current = visualEngine;
     visualEngine.mount(host.current);
     return () => {
       visualEngine.dispose();
       engine.current = null;
     };
-  }, []);
+  }, [preview]);
   useEffect(() => {
     engine.current?.update(adapter.current.ingest(state, performance.now()));
   }, [state]);

@@ -70,6 +70,7 @@ _STATES = frozenset(
         "failed",
         "cancelled",
         "completed",
+        "pending_quarantined",
         "accepted",
         "rejected",
         "applied",

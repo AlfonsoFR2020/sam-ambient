@@ -574,7 +574,9 @@ describe("living field substrate", () => {
       expect(materialIntensity.slice(-2)).toEqual([0.82, 0.82]);
       backend.configure({ ...DEFAULT_VISUAL_ENGINE_SETTINGS, intensity: 0.1 });
       backend.render(50);
-      expect(materialIntensity.slice(-2)).toEqual([0.1, 0.1]);
+      const dimIntensity = materialIntensity.at(-2);
+      expect(dimIntensity).toBeLessThan(0.1);
+      expect(materialIntensity.at(-1)).toBe(dimIntensity);
       backend.update(
         adapter.ingest(
           {
@@ -594,7 +596,7 @@ describe("living field substrate", () => {
       );
       backend.render(100);
       backend.render(150);
-      expect(materialIntensity.at(-2)).toBeGreaterThan(0.1);
+      expect(materialIntensity.at(-2)).toBeGreaterThan(dimIntensity ?? 0.1);
       expect(materialIntensity.at(-1)).toBe(materialIntensity.at(-2));
       const fragments = shaderSources.filter((source) => source.includes(LIVING_MATERIAL_GLSL));
       expect(shaderSources.filter((source) => source.includes(LIVING_FIELD_GLSL))).toHaveLength(4);
@@ -678,7 +680,8 @@ describe("living field substrate", () => {
 
   it("records shader-build and missing-WebGL fallback causes without suppressing them", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    let retiredShaders = 0, retiredPrograms = 0;
+    let retiredShaders = 0,
+      retiredPrograms = 0;
     try {
       const failingGL = {
         VERTEX_SHADER: 1,
@@ -688,8 +691,12 @@ describe("living field substrate", () => {
         compileShader() {},
         getShaderParameter: () => false,
         getShaderInfoLog: () => "undeclared uniform",
-        deleteShader() { retiredShaders++; },
-        deleteProgram() { retiredPrograms++; },
+        deleteShader() {
+          retiredShaders++;
+        },
+        deleteProgram() {
+          retiredPrograms++;
+        },
         getExtension: () => null,
       } as unknown as WebGL2RenderingContext;
       const shaderCanvas = {

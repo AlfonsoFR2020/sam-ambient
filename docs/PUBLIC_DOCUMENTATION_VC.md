@@ -53,7 +53,7 @@ whose direct parent is the published release. It is retained in a managed worktr
 named `public-v025-refresh`; the main checkout remains `dev`. No branch merge or
 mixed implementation cherry-pick occurs.
 
-[Committed branch proof](evidence/closure-vc/public-docs-branch.json) contains the
+Committed branch proof contains the
 exact 15 changed paths, checked allowlist and unchanged `src`, `ui`, `.github`,
 Python metadata/lockfile, LICENSE/NOTICE/THIRD_PARTY and original logo objects.
 Use `git show docs/public-v025-refresh:README.md` or the managed checkout to inspect

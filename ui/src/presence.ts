@@ -60,7 +60,8 @@ export function presencePresentation(state: UiState): PresencePresentation {
   } else if (state.conversationalState === "ERROR") {
     phase = "failed";
     label = "Needs attention";
-    detail = "The last operation failed. Details and recovery controls remain available.";
+    detail =
+      state.diagnosticReason ?? "The last operation failed. Recovery controls remain available.";
   } else if (state.playbackGenerationId || state.conversationalState === "SPEAKING") {
     const started = state.lastMonotonicByType["tts.started"] ?? -1;
     const level = state.lastMonotonicByType["tts.level"] ?? -1;

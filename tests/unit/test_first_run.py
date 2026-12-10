@@ -195,6 +195,22 @@ def test_lm_loaded_models_filtered_and_advertised_models_recorded(monkeypatch):
     assert service.installed_models == ["loaded", "unloaded"]
 
 
+def test_lm_partial_native_inventory_preserves_other_serving_ids(monkeypatch):
+    async def request(self, method, url, **kwargs):
+        if url.endswith("/api/v0/models"):
+            return {"data": [{"id": "off", "state": "not-loaded"}, {"id": "schema-drift"}]}
+        return {"data": [{"id": "live"}, {"id": "off"}]}
+
+    monkeypatch.setattr(discovery.HttpxJsonTransport, "request_json", request)
+    service = discovery.LocalService("lm-studio", discovery.LM_STUDIO_URL)
+    asyncio.run(discovery.probe_service(service))
+    assert service.running
+    assert service.models == ["live"]
+    assert service.installed_models == ["live", "off", "schema-drift"]
+    snapshot = discovery.Discovery([service], service, "live", "fixture")
+    assert "selected_model_loaded_by_sam" not in snapshot.to_dict()["providers"][0]
+
+
 def test_native_lm_probe_preserves_cli_inventory_when_serving_inventory_is_empty(monkeypatch):
     async def request(self, method, url, **kwargs):
         return {"data": []}

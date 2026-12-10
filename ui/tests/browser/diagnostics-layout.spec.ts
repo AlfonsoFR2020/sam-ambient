@@ -28,16 +28,18 @@ async function openDiagnostics(page: import("@playwright/test").Page) {
   const startupDismiss = page.getByRole("button", { name: "Dismiss startup information" });
   if (await startupDismiss.isVisible()) await startupDismiss.click();
   await page.getByRole("button", { name: "Controls" }).click();
-  await page.getByRole("button", { name: "Diagnostics", exact: true }).click();
+  await page.getByRole("button", { name: "System", exact: true }).click();
   await page.getByRole("button", { name: "Open status & diagnostics" }).click();
   return page.getByRole("complementary", { name: "Sam status and diagnostics" });
 }
 
-test("wide diagnostics and history occupy separate independently scrolling regions", async ({
+test("wide diagnostics and History share the workspace and preserve committed text", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?transport=browser");
+  const historyToggle = page.getByRole("button", { name: "History", exact: true });
+  await historyToggle.click();
   for (let index = 0; index < 32; index++)
     await emit(page, "turn.committed", index + 1, {
       role: "user",
@@ -45,18 +47,20 @@ test("wide diagnostics and history occupy separate independently scrolling regio
     });
   const history = page.getByRole("region", { name: "Conversation history" });
   await expect(history).toContainText("Conversation item 31");
+  const originalHistoryBox = await history.boundingBox();
   const diagnostics = await openDiagnostics(page);
   await expect(diagnostics).toBeVisible();
-  const historyBox = await history.boundingBox();
+  await expect(history).toBeHidden();
   const diagnosticsBox = await diagnostics.boundingBox();
-  expect(historyBox && diagnosticsBox).toBeTruthy();
-  expect((historyBox?.x ?? 0) + (historyBox?.width ?? 0)).toBeLessThan(diagnosticsBox?.x ?? 0);
+  expect(diagnosticsBox?.x).toBe(originalHistoryBox?.x);
+  expect(diagnosticsBox?.width).toBe(originalHistoryBox?.width);
 
   const sectionNames = await diagnostics.locator("h2, details > summary").allTextContents();
   expect(sectionNames).toEqual([
     "Current health & state",
     "Conversation & inference",
     "Voice & audio",
+    expect.stringMatching(/^Recent lifecycle events/),
     "Renderer & motion",
     expect.stringMatching(/^Recent events/),
   ]);
@@ -74,24 +78,18 @@ test("wide diagnostics and history occupy separate independently scrolling regio
 
   await diagnostics.getByText("Renderer & motion").click();
   await diagnostics.getByText(/^Recent events/).click();
-  const historyBefore = await history.evaluate((node) => node.scrollTop);
   await diagnostics.evaluate((node) => {
     node.scrollTop = 200;
   });
   await expect.poll(() => diagnostics.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
-  expect(await history.evaluate((node) => node.scrollTop)).toBe(historyBefore);
-  const diagnosticsBefore = await diagnostics.evaluate((node) => node.scrollTop);
-  await history.evaluate((node) => {
-    node.scrollTop = 0;
-  });
-  expect(await diagnostics.evaluate((node) => node.scrollTop)).toBe(diagnosticsBefore);
   const events = diagnostics.getByRole("log");
   await expect(events).toBeVisible();
   expect(await events.evaluate((node) => getComputedStyle(node).overflowY)).toBe("auto");
   await diagnostics.getByRole("button", { name: "Close diagnostics" }).click();
   await expect(diagnostics).toHaveCount(0);
-  const restored = await history.boundingBox();
-  expect(restored?.x).toBeGreaterThan(700);
+  if (!(await history.isVisible())) await historyToggle.click();
+  await expect(history).toContainText("Conversation item 31");
+  expect((await history.boundingBox())?.x).toBe(originalHistoryBox?.x);
 });
 
 test("narrow diagnostics remains bounded and Controls can replace it", async ({ page }) => {

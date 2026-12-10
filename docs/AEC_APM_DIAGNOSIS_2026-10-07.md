@@ -59,7 +59,7 @@ to obtain mode 7's pass. Hidden/unreported delay changes still require testing.
 
 ## Evidence and reproduction
 
-[Configuration measurements](evidence/AEC_APM_DIAGNOSIS_2026-10-07.json) include
+Configuration measurements include
 50/100/200/500/1000 ms onset windows, original cases, VAD and processing cost.
 Rebuild `scripts/native/build_full_apm_probe.cmd`, then use
 `python -m scripts.full_apm_prototype --mode N --report PATH` for modes 1/3/4/5/6/7.
@@ -164,7 +164,7 @@ there is no production queue, thread or dependency added.
 
 Run `python -m scripts.apm_ownership_probe --mode 7 --report PATH` after the
 same pinned native build. Exit 1 is the **expected rejected-engine outcome**.
-[Ownership/diversity evidence](evidence/AEC_APM_OWNERSHIP_2026-10-07.json) records
+Ownership/diversity evidence records
 decision proxies, onset and recovery windows, sampled public statistics and
 timing. Fifteen readiness/diversity/counterexample tests preserve the negative
 result alongside ABI/reset and conservative voice regressions.

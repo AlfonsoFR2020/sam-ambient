@@ -1,13 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { StartupCard } from "../src/App";
+import { StartupCard, Transcript } from "../src/App";
 import { AgencyConsole, consoleArguments } from "../src/agency/Console";
+import { VisualDiagnostics } from "../src/ambient/VisualDiagnostics";
 import { MemoryManager } from "../src/memory/Manager";
 import { presencePresentation } from "../src/presence";
 import { INITIAL_UI_STATE, type ProtocolEvent, type UiState } from "../src/protocol/types";
 import { ProtocolClient } from "../src/state/client";
 import { reduceProtocolEvent, withConnection } from "../src/state/reducer";
+import { connectionPresentation } from "../src/status";
 import { VisualInputAdapter } from "../src/visual-engine/input";
 import { MotionEvaluator } from "../src/visual-engine/motion";
 import { RENDER_BUDGETS } from "../src/visual-engine/quality";
@@ -241,4 +243,64 @@ describe("quiet operational surfaces", () => {
       renderToStaticMarkup(createElement(MemoryManager, { client, connected: true, open: true })),
     ).toContain("Sam Memory");
   });
+});
+
+it("keeps saved answers distinct from failed speech delivery and fences late playback", () => {
+  let state = ready();
+  state = reduceProtocolEvent(state, event("voice.state_changed", 1, { to: "THINKING" }));
+  state = reduceProtocolEvent(state, event("model.completed", 2, { text: "Saved" }));
+  state = reduceProtocolEvent(state, event("tts.started", 3));
+  expect(renderToStaticMarkup(createElement(Transcript, { state }))).not.toContain("not saved yet");
+  state = reduceProtocolEvent(state, event("tts.failed", 4, { reason: "adapter unavailable" }));
+  expect(state.transcript.at(-1)).toMatchObject({ text: "Saved", deliveryStatus: "failed" });
+  expect(reduceProtocolEvent(state, event("tts.level", 5, { envelope: 1 }))).toBe(state);
+});
+
+it("keeps health diagnostics visible before the renderer reports its first snapshot", () => {
+  const markup = renderToStaticMarkup(
+    createElement(VisualDiagnostics, { state: ready(), engine: { current: null } }),
+  );
+  expect(markup).toContain("Core connection");
+  expect(markup).toContain("Local session confirmed");
+  expect(markup).toContain("Renderer telemetry unavailable");
+});
+
+it("keeps correlation bounded and excludes payload text and reconnect chatter", () => {
+  let state = ready({ turnId: "typed", generationId: "response" });
+  for (let at = 1; at <= 26; at++)
+    state = reduceProtocolEvent(
+      state,
+      event("control.acknowledged", at, { command_id: `c${at}`, text: "private" }),
+    );
+  expect(state.recentLifecycle).toHaveLength(24);
+  expect(state.recentLifecycle?.[0]).toMatchObject({ command: "c3" });
+  expect(JSON.stringify(state.recentLifecycle)).not.toContain("private");
+  state = withConnection(withConnection(state, "offline"), "connected");
+  expect(state.recentLifecycle).toHaveLength(24);
+  expect(state.transcript).toHaveLength(0);
+});
+
+it("marks pending playback uncertain on disconnect without removing saved text", () => {
+  let state = ready();
+  state = reduceProtocolEvent(state, event("voice.state_changed", 1, { to: "THINKING" }));
+  state = reduceProtocolEvent(state, event("model.completed", 2, { text: "Saved" }));
+  state = reduceProtocolEvent(state, event("tts.started", 3));
+  state = withConnection(state, "offline");
+  expect(state.transcript.at(-1)).toMatchObject({ text: "Saved", deliveryStatus: "uncertain" });
+  expect(state.playbackGenerationId).toBeUndefined();
+  const markup = renderToStaticMarkup(
+    createElement(VisualDiagnostics, {
+      state: withConnection(state, "connected"),
+      engine: { current: null },
+    }),
+  );
+  expect(markup).toContain("awaiting session confirmation");
+  expect(markup).toContain("(last known)");
+});
+
+it("does not treat a reopened socket as a confirmed session when no model was ready", () => {
+  const offline = withConnection(ready({ model: undefined, providerCatalog: [] }), "offline");
+  const reopened = withConnection(offline, "connected");
+  expect(connectionPresentation(reopened)).toContain("awaiting session confirmation");
+  expect(presencePresentation(reopened).phase).toBe("reconnecting");
 });

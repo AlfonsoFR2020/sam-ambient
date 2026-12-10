@@ -21,6 +21,14 @@ from tests.unit.test_phase9_packaging import _FakeTts
 from tests.unit.test_push_to_talk import arm, fixture, gesture, until
 
 
+def test_duplicate_commit_returns_the_original_durable_record(tmp_path):
+    store = SQLiteSessionStore(tmp_path / "state.db")
+    identity = {"session_id": "session", "turn_id": "turn", "role": "assistant"}
+    original = store.append(**identity, content="Respuesta original.", committed_at_ms=10)
+    assert store.append(**identity, content="Different replay", committed_at_ms=20) == original
+    assert store.recent() == (original,)
+
+
 def test_ready_rehydrates_committed_history_without_reissuing_generation(tmp_path):
     store = SQLiteSessionStore(tmp_path / "state.db")
     session = store.session_id()

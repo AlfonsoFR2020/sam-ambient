@@ -10,7 +10,7 @@ from sam_ambient.runtime import _screen_playback_transcript
         ("# About Sam\n\n**Hello**, _owner_.", "About Sam Hello, owner."),
         ("- **First**\n2. Second\n> Listen", "First Second Listen"),
         ("See [Sam](https://example.com). `uv run sam-ambient`", "See Sam. uv run sam-ambient"),
-        ("```python\nprint('hello')\n```", "print('hello')"),
+        ("```python\nprint('hello')\n```", ""),
         ("2 * 3 = 6; snake_case; C#; 3.14", "2 * 3 = 6; snake_case; C#; 3.14"),
     ],
 )

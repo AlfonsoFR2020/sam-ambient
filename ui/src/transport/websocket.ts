@@ -17,6 +17,7 @@ export type OwnerProof = (challenge: OwnerChallenge) => Promise<string>;
 declare global {
   interface Window {
     samOwnerProof?: OwnerProof;
+    samOwnerCoreUrl?: string;
   }
 }
 
@@ -45,7 +46,7 @@ export class WebSocketTransport implements ProtocolTransport {
   readonly name = "websocket-core";
 
   constructor(
-    readonly url = DEFAULT_CORE_BRIDGE_URL,
+    readonly url = globalThis.window?.samOwnerCoreUrl ?? DEFAULT_CORE_BRIDGE_URL,
     private readonly factory: WebSocketFactory = browserWebSocketFactory,
     private readonly proveOwner: OwnerProof = ownerProof,
   ) {

@@ -594,11 +594,22 @@ class TurnManager:
         at_ms: int,
         *,
         generation_id: str,
+        skipped: bool = False,
     ) -> tuple[ProtocolEvent, ...]:
         self._check_time(at_ms)
         if generation_id != self.generation_id:
             return ()
-        if not self._tts_active:
+        if skipped:
+            if self._model_active or self._tts_active:
+                return ()
+            completed = self._event(EventType.TTS_COMPLETED, at_ms, {"status": "skipped"})
+            if self.state is VoiceState.INTERRUPTION_CANDIDATE:
+                return (completed,)
+            if self.state is VoiceState.THINKING:
+                return (completed, self._transition(VoiceState.IDLE, at_ms, "tts_skipped"))
+            if self.state is not VoiceState.RECOVERING:
+                return ()
+        elif not self._tts_active:
             return ()
         if self.state not in {
             VoiceState.SPEAKING,
@@ -608,7 +619,9 @@ class TurnManager:
             raise RuntimeError(f"cannot complete TTS from {self.state}")
         self._tts_active = False
         self._model_active = False
-        completed = self._event(EventType.TTS_COMPLETED, at_ms, {})
+        completed = self._event(
+            EventType.TTS_COMPLETED, at_ms, {"status": "skipped" if skipped else "completed"}
+        )
         if self.state is VoiceState.INTERRUPTION_CANDIDATE:
             # Playback ending does not prove that microphone speech is human.
             return (completed,)

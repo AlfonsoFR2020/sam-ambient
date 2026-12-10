@@ -58,7 +58,8 @@ def test_memory_content_not_retained_in_executor_replay_history_or_logs(tmp_path
     asyncio.run(run())
 
 
-def test_large_unicode_overview_remains_structured_and_can_be_paged(tmp_path):
+@pytest.mark.parametrize(("tail", "count"), [("🦊" * 1180, 12), ("short preview", 8)])
+def test_overview_pages_remain_structured_without_phantom_next(tmp_path, tail, count):
     async def run():
         runtime = SamRuntime(
             FakeProvider(),
@@ -70,12 +71,12 @@ def test_large_unicode_overview_remains_structured_and_can_be_paged(tmp_path):
             ),
         )
         store = runtime.memory
-        for n in range(12):
+        for n in range(count):
             store.create(
                 store.owner_id,
                 kind="fact",
                 scope="personal",
-                content=f"Claim {n} " + "🦊" * 1180,
+                content=f"Claim {n} {tail}",
                 source_kind="owner",
                 source_ref="owner",
             )
@@ -93,11 +94,12 @@ def test_large_unicode_overview_remains_structured_and_can_be_paged(tmp_path):
                     page = await action(socket, "list", {"offset": offset}, sequence)
                     assert not page.get("truncated")
                     assert len(json.dumps(page["result"]).encode()) < 16_384
+                    assert page["result"]["records"], "A next page was offered after the final row"
                     seen.extend(row["id"] for row in page["result"]["records"])
                     offset = page["result"]["next_offset"]
                     if not page["result"]["has_more"]:
                         break
-                assert len(seen) == len(set(seen)) == 12
+                assert len(seen) == len(set(seen)) == count
                 inspected = await action(socket, "get", {"id": seen[0]}, 20)
                 assert not inspected.get("truncated")
                 assert len(inspected["result"]["record"]["content"]) <= 1200

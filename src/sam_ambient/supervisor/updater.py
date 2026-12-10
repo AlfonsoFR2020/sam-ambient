@@ -65,6 +65,8 @@ class StructuredValidator:
                 stderr_limit=step.stderr_limit,
                 cancellation=cancellation,
             )
+            if result.cleanup_incomplete:
+                raise UpdateError("candidate validation process cleanup is incomplete")
             if result.timed_out:
                 raise UpdateError("candidate validation timed out")
             if result.exit_code != 0:

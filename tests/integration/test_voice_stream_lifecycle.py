@@ -155,13 +155,13 @@ class BlockingFirstOutput(_FakeOutput):
         async for _frame in frames:
             cancellation.raise_if_cancelled()
             call_frames += 1
+            if on_frame is not None:
+                await on_frame(_frame)
             if self.play_calls == 1 and call_frames == 1:
                 self.first_started.set()
                 while not self.release_first.is_set():
                     cancellation.raise_if_cancelled()
                     await asyncio.sleep(0)
-            if on_frame is not None:
-                await on_frame(_frame)
         self.frames += call_frames
         self.frames_by_call.append(call_frames)
 
@@ -886,16 +886,17 @@ def test_playback_echo_is_explicitly_rejected_without_false_user_turn(tmp_path, 
 
 
 @pytest.mark.parametrize(
-    "candidate,expected_commit,end_before_final,replace_owner",
+    "candidate,expected_commit,end_before_final,replace_owner,output_started",
     [
-        ("The answer is forty two and here is why.", False, False, False),
-        ("Please stop and tell me the weather.", True, False, False),
-        ("The answer is forty two and here is why.", False, True, False),
-        ("The answer is forty two and here is why.", False, False, True),
+        ("The answer is forty two and here is why.", False, False, False, True),
+        ("Please stop and tell me the weather.", True, False, False, True),
+        ("The answer is forty two and here is why.", False, True, False, True),
+        ("The answer is forty two and here is why.", False, False, True, True),
+        ("The answer is forty two and here is why.", True, False, False, False),
     ],
 )
 def test_candidate_stays_provisional_when_playback_finishes_before_stt_final(
-    tmp_path, candidate, expected_commit, end_before_final, replace_owner
+    tmp_path, candidate, expected_commit, end_before_final, replace_owner, output_started
 ):
     async def scenario():
         spoken = "The answer is forty two and here is why."
@@ -929,6 +930,10 @@ def test_candidate_stays_provisional_when_playback_finishes_before_stt_final(
             turn_id="turn-1", generation_id="generation-1", cancellation_id="cancel-1"
         )
         runtime.delivery.record_generated("generation-1", spoken)
+        if output_started:
+            chunk = runtime.delivery.queue_chunk("generation-1", spoken, base + 853)
+            assert chunk is not None
+            assert runtime.delivery.mark_playing(chunk, base + 854)
         runtime._active_generation_id = "generation-1"
         response = asyncio.create_task(asyncio.Event().wait())
         try:
@@ -1294,6 +1299,122 @@ def test_mute_stops_current_playback_and_keeps_future_text_answers(tmp_path):
             assert output.play_calls == 1
         finally:
             output.release_first.set()
+            await runtime.close()
+            await subscription.close()
+
+    asyncio.run(asyncio.wait_for(scenario(), 3))
+
+
+def test_mute_while_waiting_for_response_does_not_reopen_capture(tmp_path, monkeypatch):
+    async def scenario():
+        waiting = asyncio.Event()
+        entered = asyncio.Event()
+        release = asyncio.Event()
+
+        class Capture:
+            async def frames(self, cancellation):
+                entered.set()
+                await release.wait()
+                if False:
+                    yield
+
+        runtime = SamRuntime(
+            ConversationProvider(),
+            RuntimeConfig(tmp_path, port=0),
+            voice=RuntimeVoiceAdapters(Capture(), SignalVad(), SequencedStt([])),
+        )
+        runtime._active_done.clear()
+        wait = runtime._active_done.wait
+
+        async def observed_wait():
+            waiting.set()
+            return await wait()
+
+        monkeypatch.setattr(runtime._active_done, "wait", observed_wait)
+        voice = asyncio.create_task(runtime._voice_loop())
+        try:
+            await waiting.wait()
+            await runtime._set_microphone(False)
+            runtime._active_done.set()
+            await asyncio.sleep(0)
+            assert not entered.is_set()
+        finally:
+            release.set()
+            voice.cancel()
+            await runtime.close()
+            await asyncio.gather(voice, return_exceptions=True)
+
+    asyncio.run(asyncio.wait_for(scenario(), 3))
+
+
+@pytest.mark.parametrize("has_speaker", [False, True])
+def test_silent_committed_answer_does_not_enter_speaking(tmp_path, has_speaker):
+    async def scenario():
+        events = EventBus()
+        subscription = await events.subscribe(max_queue=128)
+        runtime = SamRuntime(
+            HandoffProvider(first_answer="Saved answer.", second_answer="Unused"),
+            RuntimeConfig(tmp_path, port=0, state_db=tmp_path / "state.db"),
+            events=events,
+            tts=_FakeTts() if has_speaker else None,
+            audio_output=_FakeOutput() if has_speaker else None,
+        )
+        try:
+            if has_speaker:
+                runtime.controls.tts_output_enabled = False
+            generation = runtime.submit_user_message("typed input")
+            await runtime._active_done.wait()
+            observed = []
+            while subscription.pending:
+                event = await subscription.get()
+                if event.generation_id == generation:
+                    observed.append(event)
+            assert EventType.MODEL_COMPLETED in [event.type for event in observed]
+            assert not any(event.type == EventType.TTS_STARTED for event in observed)
+            assert not any(event.payload.get("to") == "SPEAKING" for event in observed)
+            assert [
+                event.payload.get("status")
+                for event in observed
+                if event.type == EventType.TTS_COMPLETED
+            ] == ["skipped"]
+            assert runtime.state is not None
+            assert runtime.state.recent(limit=2)[-1].content == "Saved answer."
+        finally:
+            await runtime.close()
+            await subscription.close()
+
+    asyncio.run(asyncio.wait_for(scenario(), 3))
+
+
+def test_output_return_without_a_write_reports_failed_delivery_not_finished(tmp_path):
+    class NoWriteOutput(_FakeOutput):
+        async def play(self, frames, cancellation, *, on_frame=None):
+            return None
+
+    async def scenario():
+        events = EventBus()
+        subscription = await events.subscribe(max_queue=128)
+        runtime = SamRuntime(
+            HandoffProvider(first_answer="Saved answer.", second_answer="Unused"),
+            RuntimeConfig(tmp_path, port=0, state_db=tmp_path / "state.db"),
+            events=events,
+            tts=_FakeTts(),
+            audio_output=NoWriteOutput(),
+        )
+        try:
+            generation = runtime.submit_user_message("typed input")
+            await runtime._active_done.wait()
+            observed = []
+            while subscription.pending:
+                event = await subscription.get()
+                if event.generation_id == generation:
+                    observed.append(event.type)
+            assert EventType.MODEL_COMPLETED in observed
+            assert EventType.TTS_FAILED in observed
+            assert EventType.TTS_COMPLETED not in observed
+            assert runtime.state is not None
+            assert runtime.state.recent(limit=2)[-1].content == "Saved answer."
+        finally:
             await runtime.close()
             await subscription.close()
 

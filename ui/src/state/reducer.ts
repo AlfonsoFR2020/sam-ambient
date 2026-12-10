@@ -1,3 +1,4 @@
+import { parseWorkspaceProposal } from "../agency/state";
 import { voiceInputProjection } from "../controls/push-to-talk";
 import {
   type ConnectionState,
@@ -14,6 +15,7 @@ import {
   type UpdateActivity,
 } from "../protocol/types";
 import { acceptsConversationChange, conversationSnapshot } from "./conversations";
+import { reduceHistoryReply } from "./history";
 
 const clamp = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
@@ -34,6 +36,9 @@ const withCommittedTranscript = (
   interrupted = false,
 ): UiState => {
   const entry: TranscriptEntry = {
+    ...(role === "user" && typeof event.payload.command_id === "string"
+      ? { commandId: event.payload.command_id }
+      : {}),
     id: `${event.session_id ?? "session"}:${event.monotonic_ms}:${role}`,
     role,
     text,
@@ -51,7 +56,11 @@ const withCommittedTranscript = (
   const transcript = [...state.transcript];
   if (duplicateIndex >= 0) {
     const committed = transcript[duplicateIndex];
-    transcript[duplicateIndex] = interrupted ? { ...committed, interrupted: true } : committed;
+    transcript[duplicateIndex] = committed.uncommitted
+      ? entry
+      : interrupted
+        ? { ...committed, interrupted: true }
+        : committed;
   } else transcript.push(entry);
   return {
     ...state,
@@ -62,6 +71,39 @@ const withCommittedTranscript = (
       : {}),
   };
 };
+
+// Delivery observations are live-only. They never amend persisted history.
+const withDeliveryStatus = (
+  transcript: UiState["transcript"],
+  event: Pick<ProtocolEvent, "generation_id" | "turn_id">,
+  status: NonNullable<TranscriptEntry["deliveryStatus"]>,
+): UiState["transcript"] =>
+  transcript.map((item) =>
+    item.role === "assistant" &&
+    (item.generationId && event.generation_id
+      ? item.generationId === event.generation_id
+      : event.turn_id !== undefined && item.turnId === event.turn_id)
+      ? {
+          ...item,
+          deliveryStatus: item.uncommitted ? undefined : status,
+          interrupted: status === "stopped" || item.interrupted,
+        }
+      : item,
+  );
+
+const LIFECYCLE_EVENTS = new Set([
+  "turn.committed",
+  "model.completed",
+  "model.cancelled",
+  "tts.started",
+  "tts.completed",
+  "tts.cancelled",
+  "tts.failed",
+  "stt.cancelled",
+  "component.error",
+  "control.acknowledged",
+  "control.rejected",
+]);
 
 const RETIRED_ID_LIMIT = 32;
 
@@ -254,6 +296,13 @@ const lifecycleSettings = (value: unknown): UiState["lifecycleSettings"] => {
   };
 };
 
+function speechLanguage(value: unknown): UiState["speechLanguage"] {
+  if (!value || typeof value !== "object" || !("requested" in value)) return undefined;
+  const requested = boundedText(value.requested, 32);
+  if (!requested) return undefined;
+  return { requested, detected: "detected" in value ? boundedText(value.detected, 32) : undefined };
+}
+
 function speechSelection(value: unknown): string | undefined {
   if (!value || typeof value !== "object" || !("voice" in value)) return undefined;
   const voice = value.voice;
@@ -353,9 +402,13 @@ export function withConnection(state: UiState, connection: ConnectionState): UiS
   if (connection === "offline") {
     return {
       ...state,
+      historyRead: state.historyRead ? { ...state.historyRead, status: "stale" } : undefined,
+      workspaceProposal: undefined,
+      interruptionPolicy: undefined,
       connection,
       providerDiscovery: {
-        status: state.providerCatalog.length || state.model ? "stale" : "unavailable",
+        status:
+          state.sessionId || state.providerCatalog.length || state.model ? "stale" : "unavailable",
         reason: "The local service disconnected.",
       },
       priorConversationalState:
@@ -363,6 +416,13 @@ export function withConnection(state: UiState, connection: ConnectionState): UiS
           ? state.priorConversationalState
           : state.conversationalState,
       conversationalState: "OFFLINE",
+      transcript: state.playbackGenerationId
+        ? withDeliveryStatus(
+            state.transcript,
+            { generation_id: state.playbackGenerationId },
+            "uncertain",
+          )
+        : state.transcript,
       voiceInputHealth: undefined,
       voiceInput: state.voiceInput
         ? { ...state.voiceInput, state: "unavailable", gestureId: undefined }
@@ -389,6 +449,11 @@ export function withConnection(state: UiState, connection: ConnectionState): UiS
 }
 
 export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): UiState {
+  if (
+    (incoming.type === "control.acknowledged" || incoming.type === "control.rejected") &&
+    incoming.payload.command_type === "control.conversation.history.read"
+  )
+    return reduceHistoryReply(state, incoming);
   if (incoming.type === "conversation.changed" && !acceptsConversationChange(state, incoming))
     return state;
   const event =
@@ -453,7 +518,10 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
     return state;
   if (
     event.type === "system.stopping" ||
-    (event.type === "control.acknowledged" && event.payload.application_stopping === true)
+    (event.type === "control.acknowledged" &&
+      typeof event.payload.command_id === "string" &&
+      state.pendingCommandIds.includes(event.payload.command_id) &&
+      event.payload.application_stopping === true)
   ) {
     return { ...withConnection(state, "offline"), applicationStopped: true };
   }
@@ -505,6 +573,29 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
             state.candidateTurnId === event.turn_id && state.provisionalTranscript?.role === "user"
               ? state.provisionalTranscript
               : null,
+        }
+      : {}),
+    ...(LIFECYCLE_EVENTS.has(event.type)
+      ? {
+          recentLifecycle: [
+            ...(state.recentLifecycle ?? []).slice(-23),
+            {
+              type: event.type,
+              at: event.monotonic_ms,
+              turn: boundedText(event.turn_id, 120),
+              generation: boundedText(event.generation_id, 120),
+              command: boundedText(event.payload.command_id, 120),
+              outcome:
+                event.type === "control.rejected"
+                  ? "denied"
+                  : event.type === "control.acknowledged"
+                    ? "acknowledged"
+                    : ["skipped", "completed", "cancelled", "failed", "superseded"].find(
+                        (status) =>
+                          status === event.payload.status || status === event.payload.outcome,
+                      ),
+            },
+          ],
         }
       : {}),
     lastMonotonicByType: {
@@ -587,6 +678,7 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
       playbackHealth: startsNewSession ? undefined : next.playbackHealth,
       ttsBackend: boundedText(event.payload.tts_backend, 80),
       ttsSelection: speechSelection(event.payload.tts_selection),
+      speechLanguage: speechLanguage(event.payload.speech_language),
       providerCatalog: readyCatalog,
       providerDiscovery: {
         ...(event.payload.provider_discovery_state === "unloaded" ? { modelUnloaded: true } : {}),
@@ -650,6 +742,11 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
           )
       ).filter((id) => id !== readyGenerationId),
       provisionalTranscript: null,
+      interruptionPolicy:
+        event.payload.interruption_policy === "standard" ||
+        event.payload.interruption_policy === "explicit_only"
+          ? event.payload.interruption_policy
+          : undefined,
       microphoneEnabled:
         typeof event.payload.microphone_enabled === "boolean"
           ? event.payload.microphone_enabled
@@ -660,6 +757,8 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
           : next.ttsOutputEnabled,
       capabilityAuthorityActive: readyAuthority.active,
       capabilityAuthorityEpoch: readyAuthority.epoch,
+      consoleGitStatusPreview: event.payload.console_git_status_preview === true,
+      workspaceProposal: undefined,
       latestToolActivity: readyAuthority.active ? next.latestToolActivity : null,
       pendingToolApproval: readyAuthority.active ? next.pendingToolApproval : null,
       ...(startsNewSession || startsNewRuntime
@@ -670,6 +769,7 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
             pendingUserMessageId: undefined,
             pendingShutdownId: undefined,
             retiredPlaybackGenerationIds: [],
+            recentLifecycle: [],
             latestToolActivity: null,
             pendingToolApproval: null,
             capabilityAuthorityReason: undefined,
@@ -724,6 +824,7 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
     next = {
       ...next,
       [target.key]: { status, reason, retrying: event.payload.retrying === true },
+      speechLanguage: speechLanguage(event.payload.speech_language) ?? next.speechLanguage,
       ttsSelection:
         component === "synthesis" && status === "healthy"
           ? (speechSelection(event.payload.tts_selection) ?? next.ttsSelection)
@@ -738,7 +839,13 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
   } else if (event.type === "provider.discovery") {
     const phase = boundedText(event.payload.state, 40);
     const requestId = boundedText(event.payload.request_id, 120);
-    if (next.providerDiscovery.requestId && requestId !== next.providerDiscovery.requestId)
+    const profileActivation =
+      phase === "scanning" && event.payload.profile_activation === true && requestId;
+    if (
+      !profileActivation &&
+      next.providerDiscovery.requestId &&
+      requestId !== next.providerDiscovery.requestId
+    )
       return state;
     if (
       ![
@@ -976,6 +1083,7 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
   } else if (event.type === "tts.failed") {
     next = {
       ...next,
+      transcript: withDeliveryStatus(next.transcript, event, "failed"),
       priorConversationalState: next.conversationalState,
       conversationalState: "ERROR",
       playbackGenerationId: undefined,
@@ -995,25 +1103,9 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
       diagnosticReason: `Speech output failed: ${boundedText(event.payload.reason, 500) ?? "playback unavailable"}`,
     };
   } else if (event.type === "tts.cancelled") {
-    const transcript = [...next.transcript];
-    let index = -1;
-    for (let candidate = transcript.length - 1; candidate >= 0; candidate -= 1) {
-      const entry = transcript[candidate];
-      if (
-        entry.role === "assistant" &&
-        ((event.generation_id && entry.generationId === event.generation_id) ||
-          (!event.generation_id && event.turn_id && entry.turnId === event.turn_id))
-      ) {
-        index = candidate;
-        break;
-      }
-    }
-    if (index >= 0) {
-      transcript[index] = { ...transcript[index], interrupted: true };
-    }
     next = {
       ...next,
-      transcript,
+      transcript: withDeliveryStatus(next.transcript, event, "stopped"),
       retiredPlaybackGenerationIds: retireId(
         next.retiredPlaybackGenerationIds ?? [],
         event.generation_id,
@@ -1050,6 +1142,19 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
     next = text
       ? withCommittedTranscript(next, event, "assistant", text)
       : { ...next, provisionalTranscript: null };
+    const proposal =
+      text &&
+      next.connection === "connected" &&
+      next.capabilityAuthorityActive &&
+      event.generation_id &&
+      event.generation_id === state.generationId
+        ? parseWorkspaceProposal(event.payload.workspace_proposal, event.generation_id)
+        : undefined;
+    next = {
+      ...next,
+      workspaceProposal:
+        proposal?.authorityEpoch === next.capabilityAuthorityEpoch ? proposal : undefined,
+    };
   } else if (event.type === "model.cancelled") {
     const superseded = event.payload.outcome === "superseded";
     const interrupted = next.conversationalState === "INTERRUPTED";
@@ -1095,8 +1200,12 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
       discoveryResponse &&
       commandId === next.providerDiscovery.requestId;
     const acknowledgedAuthorityEpoch = authorityEpoch(event.payload.capability_authority_epoch);
-    const updatesCapabilityAuthority =
+    const appliesSettings =
       event.type === "control.acknowledged" &&
+      typeof commandId === "string" &&
+      next.pendingCommandIds.includes(commandId);
+    const updatesCapabilityAuthority =
+      appliesSettings &&
       acknowledgedAuthorityEpoch !== null &&
       acknowledgedAuthorityEpoch >= next.capabilityAuthorityEpoch &&
       typeof event.payload.capability_authority_active === "boolean";
@@ -1114,6 +1223,13 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
         typeof commandId === "string"
           ? next.pendingCommandIds.filter((pending) => pending !== commandId)
           : next.pendingCommandIds,
+      ...(event.type === "control.acknowledged" &&
+      typeof commandId === "string" &&
+      next.pendingCommandIds.includes(commandId) &&
+      (event.payload.interruption_policy === "standard" ||
+        event.payload.interruption_policy === "explicit_only")
+        ? { interruptionPolicy: event.payload.interruption_policy }
+        : {}),
       ...(event.type === "control.rejected" &&
       event.payload.command_id === next.pendingUserMessageId
         ? { pendingUserMessageId: undefined }
@@ -1122,11 +1238,11 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
         ? { pendingShutdownId: undefined }
         : {}),
       microphoneEnabled:
-        typeof event.payload.microphone_enabled === "boolean"
+        appliesSettings && typeof event.payload.microphone_enabled === "boolean"
           ? event.payload.microphone_enabled
           : next.microphoneEnabled,
       ttsOutputEnabled:
-        typeof event.payload.tts_output_enabled === "boolean"
+        appliesSettings && typeof event.payload.tts_output_enabled === "boolean"
           ? event.payload.tts_output_enabled
           : next.ttsOutputEnabled,
       capabilityAuthorityActive: acknowledgedAuthority?.active ?? next.capabilityAuthorityActive,
@@ -1149,23 +1265,29 @@ export function reduceProtocolEvent(state: UiState, incoming: ProtocolEvent): Ui
           }
         : {}),
       startupLifecycle:
-        event.type === "control.acknowledged" && event.payload.application_restarting === true
+        appliesSettings && event.payload.application_restarting === true
           ? "starting"
           : next.startupLifecycle,
-      recognitionLanguage:
-        event.type === "control.acknowledged"
-          ? (boundedText(event.payload.recognition_language, 12) ?? next.recognitionLanguage)
-          : next.recognitionLanguage,
-      visualSettings: visualSettings(event.payload.visual_settings) ?? next.visualSettings,
-      audioSettings: audioSettings(event.payload.audio_settings) ?? next.audioSettings,
-      lifecycleSettings:
-        lifecycleSettings(event.payload.lifecycle_settings) ?? next.lifecycleSettings,
+      recognitionLanguage: appliesSettings
+        ? (boundedText(event.payload.recognition_language, 12) ?? next.recognitionLanguage)
+        : next.recognitionLanguage,
+      visualSettings: appliesSettings
+        ? (visualSettings(event.payload.visual_settings) ?? next.visualSettings)
+        : next.visualSettings,
+      audioSettings: appliesSettings
+        ? (audioSettings(event.payload.audio_settings) ?? next.audioSettings)
+        : next.audioSettings,
+      lifecycleSettings: appliesSettings
+        ? (lifecycleSettings(event.payload.lifecycle_settings) ?? next.lifecycleSettings)
+        : next.lifecycleSettings,
     };
   } else if (event.type === "component.error") {
     const stage = boundedText(event.payload.component, 80);
     const stageLabel =
       stage === "model"
-        ? "Response failed"
+        ? event.payload.outcome === "timeout"
+          ? "Response timed out"
+          : "Response failed"
         : stage === "tts"
           ? "Speech output failed"
           : stage === "turn"

@@ -140,6 +140,8 @@ export class VisualInputAdapter {
     const voiceStamp = state.lastMonotonicByType["voice.level"];
     const inputRetiredAt = state.lastMonotonicByType["stt.cancelled"];
     const inputRetired =
+      state.connection !== "connected" ||
+      state.applicationStopped ||
       !state.microphoneEnabled ||
       state.voiceInputHealth?.status === "degraded" ||
       state.sttHealth?.status === "degraded" ||
@@ -173,6 +175,7 @@ export class VisualInputAdapter {
     );
     if (
       confirmedStop ||
+      state.connection !== "connected" ||
       !state.ttsOutputEnabled ||
       (outputStamp !== undefined && outputRetiredAt >= outputStamp)
     ) {

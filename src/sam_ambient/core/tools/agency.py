@@ -17,16 +17,27 @@ from sam_ambient.core.turns import CancellationToken
 class CapabilityKind(StrEnum):
     FILES_LIST = "files.list"
     FILES_READ = "files.read"
+    FILES_COMPARE = "files.compare"
+    FILES_SEARCH = "files.search"
+    FILES_STAT = "files.stat"
     SYSTEM_INFO = "system.info"
+    SYSTEM_CONTEXT = "system.context"
+    WORKSPACE_RECOMMEND = "workspace.recommend"
     BROWSER_NAVIGATE = "browser.navigate"
     BROWSER_READ = "browser.read"
     BROWSER_CLOSE = "browser.close"
+    CONSOLE_GIT_STATUS_PREVIEW = "console.git_status_preview"
     MEMORY_LIST = "memory.list"
     MEMORY_GET = "memory.get"
     MEMORY_CREATE = "memory.create"
     MEMORY_CORRECT = "memory.correct"
+    MEMORY_SUPERSEDE = "memory.supersede"
+    MEMORY_DISPUTE = "memory.dispute"
     MEMORY_APPROVE = "memory.approve"
     MEMORY_DELETE = "memory.delete"
+    MEMORY_REFRESH_SEMANTIC = "memory.refresh_semantic"
+    MEMORY_BACKUP = "memory.backup"
+    MEMORY_VERIFY_BACKUP = "memory.verify_backup"
 
 
 @dataclass(slots=True)
@@ -34,7 +45,10 @@ class OwnerAction:
     connection: OwnerConnection
     invocation: ToolInvocation
     token: CancellationToken
+    authority_epoch: int
     task: asyncio.Task | None = None
+    pending_review: tuple[str, int] | None = None
+    validate_review: Callable[[], bool] | None = None
 
 
 class OwnerActions:
@@ -84,7 +98,12 @@ class OwnerActions:
         if request_id in self.active:
             raise ValueError("action request already active")
         self.executor.registry.validate(self.executor.registry.get(kind), invocation.arguments)
-        action = OwnerAction(connection, invocation, CancellationToken(invocation.cancellation_id))
+        action = OwnerAction(
+            connection,
+            invocation,
+            CancellationToken(invocation.cancellation_id),
+            authority_epoch=self.executor.authority.snapshot.epoch,
+        )
         self._sequences[connection.connection_id] = sequence
         self.active[request_id] = action
         action.task = asyncio.create_task(self._run(action))

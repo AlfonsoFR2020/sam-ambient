@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,10 +47,26 @@ export function createBuildProvenance(root = uiRoot) {
   let sourceCommit = null;
   let sourceDirty = null;
   try {
+    // Repository selectors from the caller can bind an export to a different checkout.
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith("GIT_")),
+    );
+    env.GIT_OPTIONAL_LOCKS = "0";
+    env.GIT_NO_LAZY_FETCH = "1";
     const git = (args) =>
-      execFileSync("git", args, { cwd: root, encoding: "utf8", timeout: 2000 }).trim();
-    sourceCommit = git(["rev-parse", "HEAD"]);
-    sourceDirty = git(["status", "--porcelain", "--untracked-files=normal", "--", "."]) !== "";
+      execFileSync("git", args, {
+        cwd: root,
+        encoding: "utf8",
+        env,
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 2000,
+      }).trim();
+    const projectRoot = dirname(realpathSync(root));
+    if (realpathSync(git(["rev-parse", "--show-toplevel"])) === projectRoot) {
+      const commit = git(["rev-parse", "--verify", "HEAD"]);
+      sourceDirty = git(["status", "--porcelain", "--untracked-files=normal", "--", "."]) !== "";
+      sourceCommit = commit;
+    }
   } catch {
     // Source archives need not contain Git; a content identity is still mandatory.
   }

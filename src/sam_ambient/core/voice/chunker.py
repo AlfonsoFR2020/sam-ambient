@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import unicodedata
+
 _CLOSERS = frozenset("\"'\u2019\u201d)]}")
 _ABBREVIATIONS = frozenset(
     {
@@ -101,3 +103,46 @@ class SentenceChunker:
         self._buffer = self._buffer[boundary:].lstrip()
         if chunk:
             chunks.append(chunk)
+
+
+def bounded_speech_segments(text: str, limit: int) -> tuple[str, ...]:
+    """Split completed speech at safe word boundaries, retaining every character."""
+    if limit < 1:
+        raise ValueError("invalid speech backend character limit")
+    segments = []
+    start = 0
+    while len(text) - start > limit:
+        # A separator left by a previous segment does not count toward the
+        # backend's normalized limit.
+        space = int(text[start] == " ")
+        if len(text) - start - space <= limit:
+            break
+        window = text[start : start + limit + space + 1]
+        # Prepared speech uses ordinary spaces. Retain the separator and favor
+        # a sentence near the end of the bounded window over a word break.
+        breaks = [
+            i
+            for i, char in enumerate(window)
+            if char == " " and i > 0 and not _unicode_continuation(text, start + i + 1)
+        ]
+        if not breaks:
+            raise ValueError("an unbroken speech token exceeds the backend character limit")
+        sentence = [
+            i for i in breaks if i >= limit // 2 and window[i - 1] in ".!?\u3002\uff01\uff1f"
+        ]
+        # Leave a boundary space on the next segment so a word ending precisely
+        # at the limit remains valid. Native adapters normalize surrounding space.
+        end = start + (sentence or breaks)[-1]
+        segments.append(text[start:end])
+        start = end
+        if len(segments) >= 256:
+            raise ValueError("speech segment count exceeds the bounded delivery limit")
+    segments.append(text[start:])
+    return tuple(segments)
+
+
+def _unicode_continuation(text: str, index: int) -> bool:
+    if index >= len(text):
+        return False
+    char = text[index]
+    return unicodedata.category(char).startswith("M") or char in {"\u200c", "\u200d"}

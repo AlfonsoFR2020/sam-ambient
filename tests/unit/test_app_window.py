@@ -73,3 +73,24 @@ def test_owned_app_window_exit_is_observable_without_killing(tmp_path):
         process.terminate.assert_not_called()
 
     asyncio.run(scenario())
+
+
+def test_owner_browser_prefers_chrome_and_respects_explicit_selection(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from sam_ambient.supervisor import app_window
+
+    monkeypatch.setattr(
+        app_window, "os", SimpleNamespace(name="nt", environ={"PROGRAMFILES": str(tmp_path)})
+    )
+    edge = tmp_path / "Microsoft/Edge/Application/msedge.exe"
+    chrome = tmp_path / "Google/Chrome/Application/chrome.exe"
+    for path in (edge, chrome):
+        path.parent.mkdir(parents=True)
+        path.touch()
+
+    assert app_window.find_owner_browser() == str(chrome)
+    assert app_window.find_owner_browser("edge") == str(edge)
+    chrome.unlink()
+    assert app_window.find_owner_browser() == str(edge)
+    assert app_window.find_owner_browser("chrome") is None

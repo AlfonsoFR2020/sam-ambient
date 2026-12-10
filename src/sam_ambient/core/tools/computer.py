@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import os
 import platform
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import Any, Protocol
 
 from sam_ambient import __version__
@@ -20,6 +21,12 @@ from sam_ambient.core.turns import CancellationToken
 
 _PLATFORMS = ("linux", "windows", "darwin")
 _OBJECT_RESULT = {"type": "object"}
+_NO_ARGUMENTS = {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": False,
+}
 
 
 class ClipboardAdapter(Protocol):
@@ -36,12 +43,7 @@ class SystemInfoTool:
     descriptor = ToolDescriptor(
         id="system.info",
         description="Return a fixed, low-risk summary of the local Sam runtime.",
-        input_schema={
-            "type": "object",
-            "properties": {},
-            "required": [],
-            "additionalProperties": False,
-        },
+        input_schema=_NO_ARGUMENTS,
         result_schema=_OBJECT_RESULT,
         risk=RiskClass.READ_ONLY,
         platforms=_PLATFORMS,
@@ -69,6 +71,26 @@ class SystemInfoTool:
                 "logical_cpu_count": os.cpu_count(),
             }
         )
+
+
+class ContextSummaryTool:
+    descriptor = replace(
+        SystemInfoTool.descriptor,
+        id="system.context",
+        description="Explain Sam's current conversation readiness and latest request sizes.",
+        input_schema=_NO_ARGUMENTS,
+        result_schema=_OBJECT_RESULT,
+        owner_only=True,
+    )
+
+    def __init__(self, snapshot: Callable[[], Mapping[str, Any]]) -> None:
+        self.snapshot = snapshot
+
+    async def execute(
+        self, arguments: Mapping[str, Any], cancellation: CancellationToken
+    ) -> ToolResult:
+        cancellation.raise_if_cancelled()
+        return ToolResult(self.snapshot())
 
 
 class ClipboardReadTool:

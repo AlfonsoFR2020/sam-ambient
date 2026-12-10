@@ -38,16 +38,23 @@ class BrowserHandoff:
         self,
         port: int,
         *,
+        core_port: int = 8765,
         opener: Callable[..., bool] = webbrowser.open,
         mode: str = "browser",
         root: Path | None = None,
         owner_session: OwnerSession | None = None,
+        owner_browser: str = "auto",
     ) -> None:
         self.port = port
         self.opener = opener
         self.attempted = False
         self.window = (
-            OwnerWindow(root or Path.cwd(), owner_session)
+            OwnerWindow(
+                root or Path.cwd(),
+                owner_session,
+                core_port=core_port,
+                browser_preference=owner_browser,
+            )
             if mode == "app" and owner_session is not None
             else AppWindow(root or Path.cwd())
             if mode == "app"
@@ -96,8 +103,21 @@ class BrowserHandoff:
                 log.warning("Browser did not open; Sam is running. Open %s manually", url)
             return False
         except Exception as error:
-            log.warning("Browser launch failed (%s); open %s manually", type(error).__name__, url)
+            if isinstance(self.window, OwnerWindow):
+                log.error(
+                    "Authenticated owner window could not start (%s). "
+                    "Check the installed browser and its disposable profile.",
+                    type(error).__name__,
+                )
+            else:
+                log.warning(
+                    "Browser launch failed (%s); open %s manually", type(error).__name__, url
+                )
             return False
+
+    @property
+    def owner_browser_failure(self) -> int | None:
+        return self.window.failure_code if isinstance(self.window, OwnerWindow) else None
 
     async def wait_for_app_close(self) -> bool:
         return self.window is not None and await self.window.wait_closed()

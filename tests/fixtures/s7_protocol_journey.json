@@ -1,0 +1,2089 @@
+[
+  {
+    "name": "startup",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 7935062,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": false,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": null,
+          "model": null,
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": null,
+          "desired_model": null,
+          "provider_scan_active": false,
+          "provider_discovery_state": "blocked",
+          "provider_retrying": false,
+          "provider_discovery_reason": "No ready model",
+          "pending_provider_request_id": null,
+          "selection_reason": "explicit runtime provider",
+          "provider_catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "model_unavailable_reason": "No ready model",
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "disabled/unavailable",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "motion_intensity": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "audio_reactivity": 0.7
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": true,
+          "capability_authority_epoch": 0,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+            "revision": 0,
+            "persistent": true,
+            "history_read": true,
+            "launch_policy": "resume",
+            "history": [],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+                "message_count": 1,
+                "updated_at_ms": 1793527955272
+              },
+              {
+                "session_id": "s7-retained",
+                "message_count": 81,
+                "updated_at_ms": 1
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      }
+    ]
+  },
+  {
+    "name": "recovered",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 7935064,
+        "payload": {
+          "state": "scanning",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider": "fake",
+          "model": "s7-exact",
+          "request_id": "s7-load"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 7935065,
+        "payload": {
+          "state": "ready",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider": "fake",
+          "model": "s7-exact",
+          "reason": "Synthetic",
+          "request_id": "s7-load"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      },
+      {
+        "protocol": 1,
+        "type": "local.control",
+        "monotonic_ms": 7935066,
+        "payload": {
+          "kind": "switch_inference",
+          "outcome": "success",
+          "provider": "fake",
+          "model": "s7-exact",
+          "request_id": "s7-load"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      },
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 7935067,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": false,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "fake",
+          "model": "s7-exact",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider_scan_active": false,
+          "provider_discovery_state": "ready",
+          "provider_retrying": false,
+          "provider_discovery_reason": "Synthetic",
+          "pending_provider_request_id": null,
+          "selection_reason": "Synthetic",
+          "provider_catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "disabled/unavailable",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "motion_intensity": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "audio_reactivity": 0.7
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": true,
+          "capability_authority_epoch": 0,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+            "revision": 0,
+            "persistent": true,
+            "history_read": true,
+            "launch_policy": "resume",
+            "history": [],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+                "message_count": 1,
+                "updated_at_ms": 1793527955272
+              },
+              {
+                "session_id": "s7-retained",
+                "message_count": 81,
+                "updated_at_ms": 1
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      }
+    ]
+  },
+  {
+    "name": "answer",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 7935093,
+        "payload": {
+          "role": "user",
+          "text": "Synthetic typed request",
+          "source": "text",
+          "command_id": "s7-typed"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 7935094,
+        "payload": {
+          "from": "IDLE",
+          "to": "THINKING",
+          "reason": "text_request"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "model.delta",
+        "monotonic_ms": 7935095,
+        "payload": {
+          "text": "Your color is green."
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "model.completed",
+        "monotonic_ms": 7935096,
+        "payload": {
+          "text": "Your color is green.",
+          "outcome": "completed"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 7935097,
+        "payload": {
+          "role": "assistant",
+          "text": "Your color is green."
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.started",
+        "monotonic_ms": 7935098,
+        "payload": {
+          "enabled": false
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 7935099,
+        "payload": {
+          "from": "THINKING",
+          "to": "SPEAKING",
+          "reason": "tts_started"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.completed",
+        "monotonic_ms": 7935100,
+        "payload": {
+          "spoken_text": ""
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 7935101,
+        "payload": {
+          "from": "SPEAKING",
+          "to": "IDLE",
+          "reason": "tts_completed"
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+        "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+        "generation_id": "3ce70642-cc92-4821-809b-e33c8e49edbd",
+        "cancellation_id": "d9b0dc6a-0ac2-4ad6-ac58-0be4e1b992c3"
+      },
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 7935102,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": false,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "fake",
+          "model": "s7-exact",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider_scan_active": false,
+          "provider_discovery_state": "ready",
+          "provider_retrying": false,
+          "provider_discovery_reason": "Synthetic",
+          "pending_provider_request_id": null,
+          "selection_reason": "Synthetic",
+          "provider_catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "disabled/unavailable",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "motion_intensity": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "audio_reactivity": 0.7
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": true,
+          "capability_authority_epoch": 0,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+            "revision": 0,
+            "persistent": true,
+            "history_read": true,
+            "launch_policy": "resume",
+            "history": [
+              {
+                "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+                "role": "user",
+                "text": "Synthetic typed request",
+                "truncated": false
+              },
+              {
+                "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+                "role": "assistant",
+                "text": "Your color is green.",
+                "truncated": false
+              }
+            ],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+                "message_count": 2,
+                "updated_at_ms": 1793527955296
+              },
+              {
+                "session_id": "s7-retained",
+                "message_count": 81,
+                "updated_at_ms": 1
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      }
+    ]
+  },
+  {
+    "name": "revoked",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "capability.authority_changed",
+        "monotonic_ms": 7935103,
+        "payload": {
+          "active": false,
+          "epoch": 1,
+          "reason": "synthetic tool retirement",
+          "changed": true
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      },
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 7935104,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": false,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "fake",
+          "model": "s7-exact",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider_scan_active": false,
+          "provider_discovery_state": "ready",
+          "provider_retrying": false,
+          "provider_discovery_reason": "Synthetic",
+          "pending_provider_request_id": null,
+          "selection_reason": "Synthetic",
+          "provider_catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "disabled/unavailable",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "motion_intensity": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "audio_reactivity": 0.7
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": false,
+          "capability_authority_epoch": 1,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+            "revision": 0,
+            "persistent": true,
+            "history_read": true,
+            "launch_policy": "resume",
+            "history": [
+              {
+                "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+                "role": "user",
+                "text": "Synthetic typed request",
+                "truncated": false
+              },
+              {
+                "turn_id": "4beed2f0-b7a8-4ad3-9e3f-132047012392",
+                "role": "assistant",
+                "text": "Your color is green.",
+                "truncated": false
+              }
+            ],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+                "message_count": 2,
+                "updated_at_ms": 1793527955296
+              },
+              {
+                "session_id": "s7-retained",
+                "message_count": 81,
+                "updated_at_ms": 1
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      }
+    ]
+  },
+  {
+    "name": "preview",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 7935106,
+        "payload": {
+          "command_id": "658d321b-0658-4f8d-9634-605405a71f25",
+          "command_type": "control.conversation.history.read",
+          "status": "applied",
+          "history_page": {
+            "target_session_id": "s7-retained",
+            "revision": 0,
+            "messages": [
+              {
+                "sequence": 62,
+                "turn_id": "old-61",
+                "role": "assistant",
+                "text": "Synthetic retained 61",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 63,
+                "turn_id": "old-62",
+                "role": "user",
+                "text": "Synthetic retained 62",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 64,
+                "turn_id": "old-63",
+                "role": "assistant",
+                "text": "Synthetic retained 63",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 65,
+                "turn_id": "old-64",
+                "role": "user",
+                "text": "Synthetic retained 64",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 66,
+                "turn_id": "old-65",
+                "role": "assistant",
+                "text": "Synthetic retained 65",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 67,
+                "turn_id": "old-66",
+                "role": "user",
+                "text": "Synthetic retained 66",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 68,
+                "turn_id": "old-67",
+                "role": "assistant",
+                "text": "Synthetic retained 67",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 69,
+                "turn_id": "old-68",
+                "role": "user",
+                "text": "Synthetic retained 68",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 70,
+                "turn_id": "old-69",
+                "role": "assistant",
+                "text": "Synthetic retained 69",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 71,
+                "turn_id": "old-70",
+                "role": "user",
+                "text": "Synthetic retained 70",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 72,
+                "turn_id": "old-71",
+                "role": "assistant",
+                "text": "Synthetic retained 71",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 73,
+                "turn_id": "old-72",
+                "role": "user",
+                "text": "Synthetic retained 72",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 74,
+                "turn_id": "old-73",
+                "role": "assistant",
+                "text": "Synthetic retained 73",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 75,
+                "turn_id": "old-74",
+                "role": "user",
+                "text": "Synthetic retained 74",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 76,
+                "turn_id": "old-75",
+                "role": "assistant",
+                "text": "Synthetic retained 75",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 77,
+                "turn_id": "old-76",
+                "role": "user",
+                "text": "Synthetic retained 76",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 78,
+                "turn_id": "old-77",
+                "role": "assistant",
+                "text": "Synthetic retained 77",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 79,
+                "turn_id": "old-78",
+                "role": "user",
+                "text": "Synthetic retained 78",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 80,
+                "turn_id": "old-79",
+                "role": "assistant",
+                "text": "Synthetic retained 79",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 81,
+                "turn_id": "old-80",
+                "role": "user",
+                "text": "Synthetic retained 80",
+                "committed_at_ms": 1,
+                "truncated": false
+              }
+            ],
+            "has_more": true,
+            "next_cursor": "WyJhYWRiODg3NmJjMDk1NzA5NzE1MmNhOGI3NzNiMzA5MGM0YzQ4ZTJiZmY0MzA2MDFmNTA2M2JlYTk0MGU2YzJmIiwwLDgxLDYyXQ_4KuTFi8uFrwDdPULaqYsOHBNE1UBxOTzP1bJcZrs4",
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "request_id": "658d321b-0658-4f8d-9634-605405a71f25"
+          }
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      }
+    ]
+  },
+  {
+    "name": "older",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 7935109,
+        "payload": {
+          "command_id": "cfb12581-09f7-4988-8913-3e83c40390bc",
+          "command_type": "control.conversation.history.read",
+          "status": "applied",
+          "history_page": {
+            "target_session_id": "s7-retained",
+            "revision": 0,
+            "messages": [
+              {
+                "sequence": 42,
+                "turn_id": "old-41",
+                "role": "assistant",
+                "text": "Synthetic retained 41",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 43,
+                "turn_id": "old-42",
+                "role": "user",
+                "text": "Synthetic retained 42",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 44,
+                "turn_id": "old-43",
+                "role": "assistant",
+                "text": "Synthetic retained 43",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 45,
+                "turn_id": "old-44",
+                "role": "user",
+                "text": "Synthetic retained 44",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 46,
+                "turn_id": "old-45",
+                "role": "assistant",
+                "text": "Synthetic retained 45",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 47,
+                "turn_id": "old-46",
+                "role": "user",
+                "text": "Synthetic retained 46",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 48,
+                "turn_id": "old-47",
+                "role": "assistant",
+                "text": "Synthetic retained 47",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 49,
+                "turn_id": "old-48",
+                "role": "user",
+                "text": "Synthetic retained 48",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 50,
+                "turn_id": "old-49",
+                "role": "assistant",
+                "text": "Synthetic retained 49",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 51,
+                "turn_id": "old-50",
+                "role": "user",
+                "text": "Synthetic retained 50",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 52,
+                "turn_id": "old-51",
+                "role": "assistant",
+                "text": "Synthetic retained 51",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 53,
+                "turn_id": "old-52",
+                "role": "user",
+                "text": "Synthetic retained 52",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 54,
+                "turn_id": "old-53",
+                "role": "assistant",
+                "text": "Synthetic retained 53",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 55,
+                "turn_id": "old-54",
+                "role": "user",
+                "text": "Synthetic retained 54",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 56,
+                "turn_id": "old-55",
+                "role": "assistant",
+                "text": "Synthetic retained 55",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 57,
+                "turn_id": "old-56",
+                "role": "user",
+                "text": "Synthetic retained 56",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 58,
+                "turn_id": "old-57",
+                "role": "assistant",
+                "text": "Synthetic retained 57",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 59,
+                "turn_id": "old-58",
+                "role": "user",
+                "text": "Synthetic retained 58",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 60,
+                "turn_id": "old-59",
+                "role": "assistant",
+                "text": "Synthetic retained 59",
+                "committed_at_ms": 1,
+                "truncated": false
+              },
+              {
+                "sequence": 61,
+                "turn_id": "old-60",
+                "role": "user",
+                "text": "Synthetic retained 60",
+                "committed_at_ms": 1,
+                "truncated": false
+              }
+            ],
+            "has_more": true,
+            "next_cursor": "WyJhYWRiODg3NmJjMDk1NzA5NzE1MmNhOGI3NzNiMzA5MGM0YzQ4ZTJiZmY0MzA2MDFmNTA2M2JlYTk0MGU2YzJmIiwwLDgxLDQyXa_u0ZXaUxJpA8AqOv0s8OglGW7-R7MnBT6i_KYsis8l",
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "request_id": "cfb12581-09f7-4988-8913-3e83c40390bc"
+          }
+        },
+        "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c"
+      }
+    ]
+  },
+  {
+    "name": "resumed",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "conversation.changed",
+        "monotonic_ms": 7935125,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": false,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "fake",
+          "model": "s7-exact",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider_scan_active": false,
+          "provider_discovery_state": "ready",
+          "provider_retrying": false,
+          "provider_discovery_reason": "Synthetic",
+          "pending_provider_request_id": null,
+          "selection_reason": "Synthetic",
+          "provider_catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "disabled/unavailable",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "motion_intensity": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "audio_reactivity": 0.7
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": false,
+          "capability_authority_epoch": 1,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "session_id": "59d760ac-650c-449b-9f13-87628940ffe0",
+            "revision": 1,
+            "persistent": true,
+            "history_read": true,
+            "launch_policy": "resume",
+            "history": [],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "59d760ac-650c-449b-9f13-87628940ffe0",
+                "message_count": 0,
+                "updated_at_ms": 1793527955323
+              },
+              {
+                "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+                "message_count": 2,
+                "updated_at_ms": 1793527955296
+              },
+              {
+                "session_id": "s7-retained",
+                "message_count": 82,
+                "updated_at_ms": 1
+              }
+            ],
+            "draft": null
+          },
+          "previous_session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+          "command_id": "s7-new"
+        },
+        "session_id": "59d760ac-650c-449b-9f13-87628940ffe0"
+      },
+      {
+        "protocol": 1,
+        "type": "conversation.changed",
+        "monotonic_ms": 7935140,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": false,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "fake",
+          "model": "s7-exact",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider_scan_active": false,
+          "provider_discovery_state": "ready",
+          "provider_retrying": false,
+          "provider_discovery_reason": "Synthetic",
+          "pending_provider_request_id": null,
+          "selection_reason": "Synthetic",
+          "provider_catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "disabled/unavailable",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "motion_intensity": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "audio_reactivity": 0.7
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": false,
+          "capability_authority_epoch": 1,
+          "runtime_instance_id": null,
+          "recovered_message_count": 50,
+          "conversation": {
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "session_id": "s7-retained",
+            "revision": 2,
+            "persistent": true,
+            "history_read": true,
+            "launch_policy": "resume",
+            "history": [
+              {
+                "turn_id": "old-32",
+                "role": "user",
+                "text": "Synthetic retained 32",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-33",
+                "role": "assistant",
+                "text": "Synthetic retained 33",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-34",
+                "role": "user",
+                "text": "Synthetic retained 34",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-35",
+                "role": "assistant",
+                "text": "Synthetic retained 35",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-36",
+                "role": "user",
+                "text": "Synthetic retained 36",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-37",
+                "role": "assistant",
+                "text": "Synthetic retained 37",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-38",
+                "role": "user",
+                "text": "Synthetic retained 38",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-39",
+                "role": "assistant",
+                "text": "Synthetic retained 39",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-40",
+                "role": "user",
+                "text": "Synthetic retained 40",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-41",
+                "role": "assistant",
+                "text": "Synthetic retained 41",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-42",
+                "role": "user",
+                "text": "Synthetic retained 42",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-43",
+                "role": "assistant",
+                "text": "Synthetic retained 43",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-44",
+                "role": "user",
+                "text": "Synthetic retained 44",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-45",
+                "role": "assistant",
+                "text": "Synthetic retained 45",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-46",
+                "role": "user",
+                "text": "Synthetic retained 46",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-47",
+                "role": "assistant",
+                "text": "Synthetic retained 47",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-48",
+                "role": "user",
+                "text": "Synthetic retained 48",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-49",
+                "role": "assistant",
+                "text": "Synthetic retained 49",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-50",
+                "role": "user",
+                "text": "Synthetic retained 50",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-51",
+                "role": "assistant",
+                "text": "Synthetic retained 51",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-52",
+                "role": "user",
+                "text": "Synthetic retained 52",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-53",
+                "role": "assistant",
+                "text": "Synthetic retained 53",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-54",
+                "role": "user",
+                "text": "Synthetic retained 54",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-55",
+                "role": "assistant",
+                "text": "Synthetic retained 55",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-56",
+                "role": "user",
+                "text": "Synthetic retained 56",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-57",
+                "role": "assistant",
+                "text": "Synthetic retained 57",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-58",
+                "role": "user",
+                "text": "Synthetic retained 58",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-59",
+                "role": "assistant",
+                "text": "Synthetic retained 59",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-60",
+                "role": "user",
+                "text": "Synthetic retained 60",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-61",
+                "role": "assistant",
+                "text": "Synthetic retained 61",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-62",
+                "role": "user",
+                "text": "Synthetic retained 62",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-63",
+                "role": "assistant",
+                "text": "Synthetic retained 63",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-64",
+                "role": "user",
+                "text": "Synthetic retained 64",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-65",
+                "role": "assistant",
+                "text": "Synthetic retained 65",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-66",
+                "role": "user",
+                "text": "Synthetic retained 66",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-67",
+                "role": "assistant",
+                "text": "Synthetic retained 67",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-68",
+                "role": "user",
+                "text": "Synthetic retained 68",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-69",
+                "role": "assistant",
+                "text": "Synthetic retained 69",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-70",
+                "role": "user",
+                "text": "Synthetic retained 70",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-71",
+                "role": "assistant",
+                "text": "Synthetic retained 71",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-72",
+                "role": "user",
+                "text": "Synthetic retained 72",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-73",
+                "role": "assistant",
+                "text": "Synthetic retained 73",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-74",
+                "role": "user",
+                "text": "Synthetic retained 74",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-75",
+                "role": "assistant",
+                "text": "Synthetic retained 75",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-76",
+                "role": "user",
+                "text": "Synthetic retained 76",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-77",
+                "role": "assistant",
+                "text": "Synthetic retained 77",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-78",
+                "role": "user",
+                "text": "Synthetic retained 78",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-79",
+                "role": "assistant",
+                "text": "Synthetic retained 79",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-80",
+                "role": "user",
+                "text": "Synthetic retained 80",
+                "truncated": false
+              },
+              {
+                "turn_id": "concurrent",
+                "role": "user",
+                "text": "Synthetic concurrent",
+                "truncated": false
+              }
+            ],
+            "history_limited": true,
+            "incomplete_turns": [
+              "old-32",
+              "old-34",
+              "old-36",
+              "old-38",
+              "old-40",
+              "old-42",
+              "old-44",
+              "old-46",
+              "old-48",
+              "old-50",
+              "old-52",
+              "old-54",
+              "old-56",
+              "old-58",
+              "old-60",
+              "old-62",
+              "old-64",
+              "old-66",
+              "old-68",
+              "old-70",
+              "old-72",
+              "old-74",
+              "old-76",
+              "old-78",
+              "old-80",
+              "concurrent"
+            ],
+            "retained": [
+              {
+                "session_id": "s7-retained",
+                "message_count": 82,
+                "updated_at_ms": 1
+              },
+              {
+                "session_id": "59d760ac-650c-449b-9f13-87628940ffe0",
+                "message_count": 0,
+                "updated_at_ms": 1793527955323
+              },
+              {
+                "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+                "message_count": 2,
+                "updated_at_ms": 1793527955296
+              }
+            ],
+            "draft": null
+          },
+          "previous_session_id": "59d760ac-650c-449b-9f13-87628940ffe0",
+          "command_id": "s7-resume"
+        },
+        "session_id": "s7-retained"
+      },
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 7935142,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": false,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "fake",
+          "model": "s7-exact",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": "fake",
+          "desired_model": "s7-exact",
+          "provider_scan_active": false,
+          "provider_discovery_state": "ready",
+          "provider_retrying": false,
+          "provider_discovery_reason": "Synthetic",
+          "pending_provider_request_id": null,
+          "selection_reason": "Synthetic",
+          "provider_catalog": [
+            {
+              "id": "fake",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "s7-exact"
+              ]
+            }
+          ],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "disabled/unavailable",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "motion_intensity": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "audio_reactivity": 0.7
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": false,
+          "capability_authority_epoch": 1,
+          "runtime_instance_id": null,
+          "recovered_message_count": 50,
+          "conversation": {
+            "runtime_id": "c99c32fe-0c17-4acd-9cb2-a62170cfb464",
+            "session_id": "s7-retained",
+            "revision": 2,
+            "persistent": true,
+            "history_read": true,
+            "launch_policy": "resume",
+            "history": [
+              {
+                "turn_id": "old-32",
+                "role": "user",
+                "text": "Synthetic retained 32",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-33",
+                "role": "assistant",
+                "text": "Synthetic retained 33",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-34",
+                "role": "user",
+                "text": "Synthetic retained 34",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-35",
+                "role": "assistant",
+                "text": "Synthetic retained 35",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-36",
+                "role": "user",
+                "text": "Synthetic retained 36",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-37",
+                "role": "assistant",
+                "text": "Synthetic retained 37",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-38",
+                "role": "user",
+                "text": "Synthetic retained 38",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-39",
+                "role": "assistant",
+                "text": "Synthetic retained 39",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-40",
+                "role": "user",
+                "text": "Synthetic retained 40",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-41",
+                "role": "assistant",
+                "text": "Synthetic retained 41",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-42",
+                "role": "user",
+                "text": "Synthetic retained 42",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-43",
+                "role": "assistant",
+                "text": "Synthetic retained 43",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-44",
+                "role": "user",
+                "text": "Synthetic retained 44",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-45",
+                "role": "assistant",
+                "text": "Synthetic retained 45",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-46",
+                "role": "user",
+                "text": "Synthetic retained 46",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-47",
+                "role": "assistant",
+                "text": "Synthetic retained 47",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-48",
+                "role": "user",
+                "text": "Synthetic retained 48",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-49",
+                "role": "assistant",
+                "text": "Synthetic retained 49",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-50",
+                "role": "user",
+                "text": "Synthetic retained 50",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-51",
+                "role": "assistant",
+                "text": "Synthetic retained 51",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-52",
+                "role": "user",
+                "text": "Synthetic retained 52",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-53",
+                "role": "assistant",
+                "text": "Synthetic retained 53",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-54",
+                "role": "user",
+                "text": "Synthetic retained 54",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-55",
+                "role": "assistant",
+                "text": "Synthetic retained 55",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-56",
+                "role": "user",
+                "text": "Synthetic retained 56",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-57",
+                "role": "assistant",
+                "text": "Synthetic retained 57",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-58",
+                "role": "user",
+                "text": "Synthetic retained 58",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-59",
+                "role": "assistant",
+                "text": "Synthetic retained 59",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-60",
+                "role": "user",
+                "text": "Synthetic retained 60",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-61",
+                "role": "assistant",
+                "text": "Synthetic retained 61",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-62",
+                "role": "user",
+                "text": "Synthetic retained 62",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-63",
+                "role": "assistant",
+                "text": "Synthetic retained 63",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-64",
+                "role": "user",
+                "text": "Synthetic retained 64",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-65",
+                "role": "assistant",
+                "text": "Synthetic retained 65",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-66",
+                "role": "user",
+                "text": "Synthetic retained 66",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-67",
+                "role": "assistant",
+                "text": "Synthetic retained 67",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-68",
+                "role": "user",
+                "text": "Synthetic retained 68",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-69",
+                "role": "assistant",
+                "text": "Synthetic retained 69",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-70",
+                "role": "user",
+                "text": "Synthetic retained 70",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-71",
+                "role": "assistant",
+                "text": "Synthetic retained 71",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-72",
+                "role": "user",
+                "text": "Synthetic retained 72",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-73",
+                "role": "assistant",
+                "text": "Synthetic retained 73",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-74",
+                "role": "user",
+                "text": "Synthetic retained 74",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-75",
+                "role": "assistant",
+                "text": "Synthetic retained 75",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-76",
+                "role": "user",
+                "text": "Synthetic retained 76",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-77",
+                "role": "assistant",
+                "text": "Synthetic retained 77",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-78",
+                "role": "user",
+                "text": "Synthetic retained 78",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-79",
+                "role": "assistant",
+                "text": "Synthetic retained 79",
+                "truncated": false
+              },
+              {
+                "turn_id": "old-80",
+                "role": "user",
+                "text": "Synthetic retained 80",
+                "truncated": false
+              },
+              {
+                "turn_id": "concurrent",
+                "role": "user",
+                "text": "Synthetic concurrent",
+                "truncated": false
+              }
+            ],
+            "history_limited": true,
+            "incomplete_turns": [
+              "old-32",
+              "old-34",
+              "old-36",
+              "old-38",
+              "old-40",
+              "old-42",
+              "old-44",
+              "old-46",
+              "old-48",
+              "old-50",
+              "old-52",
+              "old-54",
+              "old-56",
+              "old-58",
+              "old-60",
+              "old-62",
+              "old-64",
+              "old-66",
+              "old-68",
+              "old-70",
+              "old-72",
+              "old-74",
+              "old-76",
+              "old-78",
+              "old-80",
+              "concurrent"
+            ],
+            "retained": [
+              {
+                "session_id": "s7-retained",
+                "message_count": 82,
+                "updated_at_ms": 1
+              },
+              {
+                "session_id": "59d760ac-650c-449b-9f13-87628940ffe0",
+                "message_count": 0,
+                "updated_at_ms": 1793527955323
+              },
+              {
+                "session_id": "ad9d20d9-2fd9-4c3f-9752-17f30dfc626c",
+                "message_count": 2,
+                "updated_at_ms": 1793527955296
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "s7-retained"
+      }
+    ]
+  },
+  {
+    "name": "rejected",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.rejected",
+        "monotonic_ms": 7935144,
+        "payload": {
+          "command_id": "s7-bad-gain",
+          "command_type": "control.audio_settings.set",
+          "error": "audio setting input_gain must be from 0 to 2",
+          "status": "rejected"
+        },
+        "session_id": "s7-retained"
+      }
+    ]
+  }
+]

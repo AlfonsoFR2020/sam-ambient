@@ -104,7 +104,7 @@ class HttpxJsonTransport:
             async with self._client.stream(method, url, **request_options) as response:
                 diagnostic(
                     "provider.json_headers",
-                    state="rejected" if response.status_code >= 400 else "accepted",
+                    state="accepted" if response.is_success else "rejected",
                     elapsed_ms=time.monotonic_ns() // 1_000_000 - started_ms,
                     operation_id=cancellation.cancellation_id,
                 )
@@ -150,10 +150,10 @@ class HttpxJsonTransport:
             async with self._client.stream(method, url, **request_options) as response:
                 diagnostic(
                     "provider.headers",
-                    state="rejected" if response.status_code >= 400 else "accepted",
+                    state="accepted" if response.is_success else "rejected",
                     elapsed_ms=time.monotonic_ns() // 1_000_000 - started_ms,
                 )
-                if response.status_code >= 400:
+                if not response.is_success:
                     raw = await self._read_limited(response)
                     self._raise_for_status(response, raw, headers)
                 async for line in response.aiter_lines():
@@ -199,6 +199,7 @@ class HttpxJsonTransport:
         options: dict[str, Any] = {
             "headers": dict(headers or {}),
             "timeout": httpx.Timeout(timeout_s),
+            "follow_redirects": False,
         }
         if body is not None:
             options["json"] = dict(body)
@@ -234,7 +235,9 @@ class HttpxJsonTransport:
     def _raise_for_status(
         cls, response: httpx.Response, raw: bytes, headers: Mapping[str, str] | None
     ) -> None:
-        if response.status_code >= 400:
+        if not response.is_success:
+            if response.status_code < 400:
+                raise HttpStatusError(response.status_code, "unexpected non-success response")
             # Remote error bodies are untrusted and can reflect authentication headers.
             # The exception may reach both diagnostics and the shell log.
             authenticated = any(

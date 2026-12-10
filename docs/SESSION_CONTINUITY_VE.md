@@ -181,15 +181,15 @@ These are build/file observations, not GPU, full-app coexistence or latency meas
 
 The final evidence package contains:
 
-- [Distinct checks and repetition accounting](evidence/session-ve/checks.json):
+- Distinct checks and repetition accounting:
   176 Python / 182 frontend passes, per-file counts and explicit execution limits.
-- [Production input/artifact hashes](evidence/session-ve/frontend-assets.json):
+- Production input/artifact hashes:
   clean source identity, normalized digest and all five served artifact hashes.
-- [Remote publication/hosted checks](evidence/session-ve/publication.json):
+- Remote publication/hosted checks:
   all listed checks on draft PR #8 completed successfully, including Ubuntu/Windows
   quality, CodeQL and hosted packaging checks. Those hosted jobs do not authorize
   local packaging. No hosted counts are added to local distinct-test totals.
-- [Final document/resource-boundary integrity](evidence/session-ve/closure-integrity.json):
+- Final document/resource-boundary integrity:
   link checks, SVG reproduction, requirements invariants and source/asset agreement.
 
 The public documentation worktree remains at `5047050`, three linear documentation/

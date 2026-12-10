@@ -118,6 +118,48 @@ describe("protocol client", () => {
     expect(client.getSnapshot().applicationStopped).not.toBe(true);
     client.stop();
   });
+  it("preserves Memory operation payloads, revisions and separate terminal records", async () => {
+    const transport = new ControlledTransport();
+    const client = new ProtocolClient(transport, new ManualScheduler());
+    client.start();
+    await flushPromises();
+    const operations: [string, Record<string, unknown>][] = [
+      [
+        "memory.create",
+        { content: "Synthetic owner preference", kind: "preference", scope: "personal" },
+      ],
+      ["memory.list", { query: "", scope: "all", review: "all", offset: 0 }],
+      ["memory.get", { id: "record" }],
+      ["memory.approve", { id: "record", revision: 1 }],
+      ["memory.correct", { id: "record", revision: 2, content: "Synthetic corrected preference" }],
+      ["memory.delete", { id: "record", revision: 3 }],
+    ];
+    const ids = new Set<string>();
+    for (const [index, [capability, args]] of operations.entries()) {
+      const id = await client.executeCapability(capability, args);
+      expect(id).toBeTruthy();
+      ids.add(id as string);
+      expect(transport.sent.at(-1)).toMatchObject({
+        type: "control.capability.execute",
+        command_id: id,
+        payload: { capability, arguments: args, sequence: index + 1 },
+      });
+      transport.observers[0].onEvent({
+        protocol: 1,
+        type: "capability.state",
+        monotonic_ms: index + 1,
+        payload: { request_id: id, capability, state: "completed", result: {} },
+      });
+      expect(client.getAgencySnapshot().find((action) => action.id === id)?.state).toBe(
+        "completed",
+      );
+      expect(client.getSnapshot().pendingCommandIds).toEqual([]);
+      expect(client.getSnapshot().transcript).toHaveLength(0);
+    }
+    expect(ids.size).toBe(operations.length);
+    client.stop();
+  });
+
   it("keeps agency terminal results separate and ignores a late rejection", async () => {
     const transport = new ControlledTransport();
     const client = new ProtocolClient(transport, new ManualScheduler());
@@ -171,11 +213,11 @@ describe("protocol client", () => {
     expect(client.getAgencySnapshot()[0].id).toBe(active);
     expect(client.getAgencySnapshot()[0].state).toBe("queued");
     transport.observers[0].onDisconnect();
-    expect(client.getAgencySnapshot()[0].state).toBe("cancelled");
+    expect(client.getAgencySnapshot()[0].state).toBe("uncertain");
     client.stop();
   });
 
-  it("unconfirmed action admission fails recoverably and requests cancellation", async () => {
+  it("unconfirmed Console admission remains uncertain without automatic commands", async () => {
     const transport = new ControlledTransport();
     const scheduler = new ManualScheduler();
     const client = new ProtocolClient(transport, scheduler);
@@ -183,9 +225,8 @@ describe("protocol client", () => {
     await flushPromises();
     await client.executeCapability("system.info", {});
     scheduler.runDelay();
-    expect(client.getAgencySnapshot()[0].state).toBe("failed");
-    expect(transport.sent).toHaveLength(2);
-    expect(transport.sent[1]).toMatchObject({ type: "control.capability.cancel" });
+    expect(client.getAgencySnapshot()[0].state).toBe("uncertain");
+    expect(transport.sent).toHaveLength(1);
     client.stop();
     await expect(client.cancelCapability("old")).resolves.toBeUndefined();
   });
@@ -222,12 +263,24 @@ describe("protocol client", () => {
       },
     });
     expect(client.getSnapshot()).toMatchObject({ provider: "lm-studio", model: "local-model" });
+    await client.sendControl({
+      protocol: 1,
+      type: "control.application.quit",
+      command_id: "quit",
+      monotonic_ms: 2,
+      session_id: "session",
+      payload: {},
+    });
     transport.observers[0]?.onEvent({
       protocol: 1,
       type: "control.acknowledged",
       monotonic_ms: 2,
       session_id: "session",
-      payload: { application_stopping: true },
+      payload: {
+        command_id: "quit",
+        command_type: "control.application.quit",
+        application_stopping: true,
+      },
     });
     transport.observers[0]?.onDisconnect("closed");
     scheduler.runDelay();

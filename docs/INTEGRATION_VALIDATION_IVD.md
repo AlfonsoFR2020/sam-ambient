@@ -13,7 +13,7 @@ HQ4 confirms the October 21 beta used **Start Sam.cmd**. Before this assignment,
 the static JS/CSS matched the release after normalizing checkout line endings.
 HTML alone had IV-C translation metadata. Consequently both the attractive swirls
 and criticism of old peels concern v0.2.5; the owner has not accepted IV-B/IV-C.
-[Before-build inventory](evidence/integration-IVD/asset-provenance-before.json)
+Before-build inventory
 preserves hashes and launcher attribution. Prior IV/IV-C manifests remain historical.
 
 Permission allows sequential focused tests, CPU/reference checks and the canonical
@@ -43,7 +43,7 @@ wrapper time / 810 ms Vite time, no compiler/chunk warnings. Subsequent whitespa
 review found mixed CRLF template / LF inserted HTML. Vite now normalizes HTML
 before inserting metadata; the file checker rejects mixed endings. The authorized
 repair build also passes; final artifact hashes are in the closing evidence below.
-[First build](evidence/integration-IVD/first-build-integrity.json) is retained as an
+First build is retained as an
 intermediate provenance record; it is not the final candidate.
 
 `ui/build-provenance.mjs` fingerprints all frontend source files and ten explicit
@@ -201,9 +201,9 @@ Final JS is `src/sam_ambient/static/assets/index-C_P-k9k8.js`; CSS is
 `src/sam_ambient/static/assets/index-BQcg81vV.css`. HTML and both generated
 manifests select/identify those assets; the file checker and Git whitespace check pass.
 
-- [Final source/asset hashes](evidence/integration-IVD/asset-provenance-after.json).
-- [Private resolver, editable installation, pinned baseline and preserved-material proof](evidence/integration-IVD/boundary-and-baseline-proof.json).
-- [Validation scope, distinct-case fingerprint, budgets and bundle inventory](evidence/integration-IVD/validation-summary.json).
+- Final source/asset hashes.
+- Private resolver, editable installation, pinned baseline and preserved-material proof.
+- Validation scope, distinct-case fingerprint, budgets and bundle inventory.
 
 Existing bundled Node 24.19.0 / pnpm 11.25.0 executed the canonical package script;
 the package declares pnpm 11.19.0. Automatic dependency synchronization was disabled;

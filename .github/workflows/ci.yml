@@ -32,12 +32,6 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
 
-      - name: Python tests
-        run: uv run pytest
-
-      - name: Verify source version consistency
-        run: uv run python scripts/check_release.py
-
       - uses: pnpm/action-setup@v4
         with:
           version: 11.19.0
@@ -52,18 +46,34 @@ jobs:
         working-directory: ui
         run: pnpm install --frozen-lockfile
 
-      - name: Frontend quality and build
+      - name: Build current frontend before owner-window tests
+        working-directory: ui
+        run: pnpm build
+
+      - name: Verify frontend source and served assets
+        run: uv run python scripts/check_frontend_assets.py
+
+      - name: Python tests
+        run: uv run pytest
+
+      - name: Verify source version consistency
+        run: uv run python scripts/check_release.py
+
+      - name: Frontend quality
         working-directory: ui
         run: |
           pnpm test
           pnpm lint
           pnpm typecheck
-          pnpm build
 
   package:
-    name: Package smoke
-    runs-on: ubuntu-latest
+    name: Package smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -83,20 +93,31 @@ jobs:
           cache-dependency-path: ui/pnpm-lock.yaml
 
       - name: Build production distributions
-        shell: bash
+        shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           uv sync --locked
           pnpm --dir ui install --frozen-lockfile
-          bash scripts/package.sh
+          if ($IsWindows) {
+            ./scripts/package.ps1
+          } else {
+            bash scripts/package.sh
+          }
 
       - name: Verify version and installed CLI
-        shell: bash
+        shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           uv run python scripts/check_release.py --dist
           uv venv .package-smoke
-          uv pip install --python .package-smoke/bin/python dist/*.whl
-          .package-smoke/bin/sam --version
-          .package-smoke/bin/python -c "import importlib.metadata as m; from sam_ambient import __version__; assert m.version('sam-ambient') == __version__"
+          $wheel = @(Get-ChildItem -LiteralPath dist -Filter '*.whl' -File)
+          if ($wheel.Count -ne 1) { throw "Expected exactly one wheel in dist." }
+          $python = if ($IsWindows) { '.package-smoke/Scripts/python.exe' } else { '.package-smoke/bin/python' }
+          $sam = if ($IsWindows) { '.package-smoke/Scripts/sam.exe' } else { '.package-smoke/bin/sam' }
+          uv pip install --python $python $wheel[0].FullName
+          & $sam --help
+          & $sam --version
+          & $python -c "import importlib.metadata as m; from sam_ambient import __version__; assert m.version('sam-ambient') == __version__"
 
   native-shell:
     name: Native package (Windows)

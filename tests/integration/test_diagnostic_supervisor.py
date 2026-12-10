@@ -12,7 +12,8 @@ import pytest
 from sam_ambient.logging_config import configure_logging
 from sam_ambient.supervisor import cli
 from sam_ambient.supervisor.browser import BrowserHandoff
-from scripts.owner_lifecycle_probe import ObservedWindow, Observer, system_tab
+from scripts.owner_lifecycle_probe import ObservedWindow, system_tab
+from tests.fixtures.owner_ci_trace import observer_for_ci
 from tests.unit.test_diagnostic_launch import diagnostic_logging as diagnostic_logging
 
 
@@ -30,7 +31,7 @@ def test_real_diagnostic_supervisor_owner_ui_and_shutdown(
     fixture = Path(__file__).resolve().parents[1] / "fixtures/first_run_core.py"
     original_command = cli._trusted_core_command
     windows = []
-    observer = Observer()
+    observer = observer_for_ci()
     secret = []
 
     def core_command(args, root):
@@ -75,21 +76,42 @@ def test_real_diagnostic_supervisor_owner_ui_and_shutdown(
         try:
             async with asyncio.timeout(40):
                 await observer.wait(lambda r: r["type"] == "system.ready", deadline_s=20)
+                if hasattr(observer, "mark"):
+                    observer.mark("wire-ready")
                 kinds = [r["type"] for r in observer.records]
                 assert kinds.index("sam.owner.accepted") < kinds.index("system.ready")
                 page = windows[0]._page
                 await system_tab(page)
+                if hasattr(observer, "mark"):
+                    observer.mark("conversation-click")
+                if hasattr(observer, "snapshot"):
+                    await observer.snapshot(page, "conversation-click")
                 await page.get_by_role("button", name="Conversation", exact=True).click()
                 await page.get_by_role("textbox", name="Text request", exact=True).fill(
                     "private diagnostic smoke sentinel"
                 )
+                if hasattr(observer, "mark"):
+                    observer.mark("send")
                 await page.get_by_role("button", name="Send", exact=True).click()
                 await observer.wait(lambda r: r["type"] == "model.completed", deadline_s=10)
+                if hasattr(observer, "mark"):
+                    observer.mark("completed")
+                if hasattr(observer, "snapshot"):
+                    await observer.snapshot(page, "completed")
                 await system_tab(page)
                 await page.get_by_role("button", name="Quit Sam", exact=True).click()
                 await page.get_by_role("button", name="Confirm quit", exact=True).click()
                 assert await task == 0
+        except BaseException:
+            if hasattr(observer, "snapshot") and windows and windows[0]._page is not None:
+                await observer.snapshot(windows[0]._page, "failure")
+            raise
         finally:
+            if hasattr(observer, "save"):
+                try:
+                    observer.save()
+                except OSError:
+                    pass  # Diagnostic output must not skip owned cleanup or mask failure.
             if not task.done():
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
@@ -107,7 +129,7 @@ def test_real_diagnostic_supervisor_owner_ui_and_shutdown(
         "model.completed",
         "conversation.summary",
         "cleanup.complete",
-        "component.stopped",
+        "component.stop",
         "session.summary",
     } <= stages
     assert all(
@@ -128,5 +150,8 @@ def test_real_diagnostic_supervisor_owner_ui_and_shutdown(
     assert records[-1]["stage"] == "session.summary" and records[-1]["exit_code"] == 0
     assert configuration.read_text() == original
     assert next(r for r in records if r["stage"] == "cleanup.begin")["policy"] == "keep"
-    assert all(r["forced"] == 0 for r in records if r["stage"] == "component.stopped")
+    stopped = [r for r in records if r["stage"] == "component.stop"]
+    assert stopped and all(
+        r["forced"] == 0 and r["pending"] == 0 and r["state"] == "completed" for r in stopped
+    )
     print("Real isolated supervisor/owner UI/log/cleanup: PASS; records=", len(records))

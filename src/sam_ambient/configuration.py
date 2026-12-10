@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from sam_ambient.core.conversational_identity import ConversationPreferences
+from sam_ambient.core.providers.connection_profiles import profile_ollama_origin
 from sam_ambient.core.voice.recognition import recognition_language
 
 CONFIG_SCHEMA_VERSION = 1
@@ -94,6 +97,20 @@ class ExternalSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class LocalEmbeddingSettings:
+    endpoint: str
+    model: str
+    digest: str
+    dimensions: int
+
+
+@dataclass(frozen=True, slots=True)
+class MemorySettings:
+    backup_directory: Path | None = None
+    embedding: LocalEmbeddingSettings | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SamSettings:
     schema_version: int = CONFIG_SCHEMA_VERSION
     provider: ProviderSettings = field(default_factory=ProviderSettings)
@@ -105,7 +122,10 @@ class SamSettings:
     privacy: PrivacySettings = field(default_factory=PrivacySettings)
     visual: VisualSettings = field(default_factory=VisualSettings)
     external: ExternalSettings = field(default_factory=ExternalSettings)
+    memory: MemorySettings = field(default_factory=MemorySettings)
     sources: tuple[Path, ...] = ()
+    conversation: ConversationPreferences = field(default_factory=ConversationPreferences)
+    conversation_sources: dict[str, str] = field(default_factory=dict)
 
 
 _SCHEMA: dict[str, frozenset[str]] = {
@@ -140,6 +160,17 @@ _SCHEMA: dict[str, frozenset[str]] = {
         }
     ),
     "external": frozenset({"mcp_servers"}),
+    "memory": frozenset({"backup_directory", "embedding"}),
+    "conversation": frozenset(
+        {
+            "reply_language",
+            "response_style",
+            "persona",
+            "tone",
+            "assistant_name",
+            "preferred_address",
+        }
+    ),
 }
 
 _ENV: dict[str, tuple[str, str]] = {
@@ -183,6 +214,7 @@ def load_settings(
         paths.append(explicit_path)
     merged: dict[str, Any] = {}
     loaded: list[Path] = []
+    conversation_sources: dict[str, str] = {}
     seen: set[Path] = set()
     explicit_resolved = explicit_path.expanduser().resolve(strict=False) if explicit_path else None
     user_resolved = user_config_path(env).expanduser().resolve(strict=False)
@@ -204,11 +236,17 @@ def load_settings(
             values,
             resolved,
             allow_external=resolved in {user_resolved, explicit_resolved},
+            allow_conversation=resolved in {user_resolved, explicit_resolved},
+            allow_memory=resolved in {user_resolved, explicit_resolved},
         )
+        source = "explicit TOML" if resolved == explicit_resolved else "user TOML"
+        conversation_sources.update(dict.fromkeys(values.get("conversation", {}), source))
         _merge(merged, values)
         loaded.append(resolved)
     _apply_environment(merged, env)
-    return _build_settings(merged, tuple(loaded))
+    return replace(
+        _build_settings(merged, tuple(loaded)), conversation_sources=conversation_sources
+    )
 
 
 def apply_cli_overrides(
@@ -299,7 +337,12 @@ def configure_namespace(args: Any, argv: list[str], *, supervisor: bool = False)
 
 
 def _validate_document(
-    values: Mapping[str, Any], source: Path, *, allow_external: bool = True
+    values: Mapping[str, Any],
+    source: Path,
+    *,
+    allow_external: bool = True,
+    allow_conversation: bool = True,
+    allow_memory: bool = True,
 ) -> None:
     allowed = frozenset({"schema_version", *_SCHEMA})
     unknown = sorted(set(values) - allowed)
@@ -313,6 +356,14 @@ def _validate_document(
     if values.get("external") and not allow_external:
         raise ConfigurationError(
             f"external MCP launch specifications are not allowed in project config: {source}"
+        )
+    if values.get("conversation") and not allow_conversation:
+        raise ConfigurationError(
+            f"conversation preferences require user or explicit configuration: {source}"
+        )
+    if values.get("memory") and not allow_memory:
+        raise ConfigurationError(
+            f"memory settings require user or explicit configuration: {source}"
         )
     for section, keys in _SCHEMA.items():
         value = values.get(section, {})
@@ -366,7 +417,16 @@ def _build_settings(values: Mapping[str, Any], sources: tuple[Path, ...]) -> Sam
         raise ConfigurationError("voice.preferred_languages must be a non-empty array")
     normalized_languages = tuple(_language(item) for item in languages)
     root = Path(_string(application.get("root", str(Path.cwd())), "application.root")).expanduser()
+    conversation = dict(values.get("conversation", {}))
+    language = conversation.get("reply_language")
+    if isinstance(language, str):
+        conversation["reply_language"] = language.strip().replace("_", "-")
+    try:
+        preferences = ConversationPreferences(**conversation)
+    except ValueError as error:
+        raise ConfigurationError(str(error)) from error
     return SamSettings(
+        conversation=preferences,
         provider=ProviderSettings(
             preference=preference,
             model=_optional_string(provider.get("model"), "provider.model"),
@@ -438,8 +498,45 @@ def _build_settings(values: Mapping[str, Any], sources: tuple[Path, ...]) -> Sam
             ),
         ),
         external=ExternalSettings(mcp_servers=_mcp_servers(external.get("mcp_servers", []))),
+        memory=_memory_settings(values.get("memory", {})),
         sources=sources,
     )
+
+
+def _memory_settings(values: Mapping[str, Any]) -> MemorySettings:
+    directory = _optional_string(values.get("backup_directory"), "memory.backup_directory")
+    backup = Path(directory) if directory is not None else None
+    if backup is not None and (
+        not backup.is_absolute() or ".." in backup.parts or "\x00" in directory
+    ):
+        raise ConfigurationError("memory.backup_directory must be an absolute local path")
+
+    embedding = values.get("embedding", {})
+    if not isinstance(embedding, Mapping):
+        raise ConfigurationError("memory.embedding must be a table")
+    extra = sorted(set(embedding) - {"enabled", "endpoint", "model", "digest", "dimensions"})
+    if extra:
+        raise ConfigurationError(f"unknown configuration key: memory.embedding.{extra[0]}")
+    if not _boolean(embedding.get("enabled", False), "memory.embedding.enabled"):
+        return MemorySettings(backup_directory=backup)
+    try:
+        endpoint = profile_ollama_origin(embedding.get("endpoint"))
+    except ValueError as error:
+        raise ConfigurationError(str(error)) from error
+    model = _string(embedding.get("model"), "memory.embedding.model")
+    if (
+        len(model) > 128
+        or not re.fullmatch(r"[a-zA-Z0-9._/-]+:[a-zA-Z0-9._-]+", model)
+        or model.rsplit(":", 1)[-1].casefold().endswith("cloud")
+    ):
+        raise ConfigurationError("memory.embedding.model must be an exact non-cloud tagged alias")
+    digest = embedding.get("digest")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ConfigurationError("memory.embedding.digest must be a full lowercase model digest")
+    dimensions = embedding.get("dimensions")
+    if type(dimensions) is not int or not 1 <= dimensions <= 1024:
+        raise ConfigurationError("memory.embedding.dimensions must be an integer from 1 to 1024")
+    return MemorySettings(backup, LocalEmbeddingSettings(endpoint, model, digest, dimensions))
 
 
 def _mcp_servers(value: Any) -> tuple[McpServerSettings, ...]:

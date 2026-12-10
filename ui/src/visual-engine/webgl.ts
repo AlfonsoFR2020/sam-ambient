@@ -1,8 +1,28 @@
 import type { RendererBackend } from "./backend";
+import {
+  type DesktopMode,
+  desktopFragment,
+  desktopMode,
+  resolveDesktopPalette,
+  topologyEdges,
+} from "./desktop-modes";
 import { DISCOURSE_CREST_GLSL } from "./discourse-crest";
+import type { PaletteChoice } from "./experimental-palettes";
 import { createParticleGeometry, createSphereGeometry, type IndexedGeometry } from "./geometry";
 import { createFieldOffsets, LIVING_FIELD_GLSL } from "./living-field";
 import { LIVING_MATERIAL_GLSL, LIVING_SURFACE_VERTEX_GLSL } from "./living-material";
+import { LivingMorphology } from "./living-morphology";
+import {
+  hasLiftedAtmosphere,
+  type LivingPreview,
+  previewBodyOptics,
+  previewPeelOptics,
+  previewPeelVertex,
+  previewShape,
+  supportsLiftedAtmosphere,
+  usesSeamedMorphology,
+} from "./living-preview";
+import { createPreviewRibbons, RIBBON_STRIDE } from "./living-ribbon";
 import { MEMBRANE_SHAPE_GLSL, SKIN_SURFACE_GLSL } from "./membrane";
 import { MEMBRANE_CONTACT_GLSL } from "./membrane-optics";
 import type { MotionEvaluator, MotionFrame } from "./motion";
@@ -11,6 +31,7 @@ import {
   PARTICLE_RADIAL_WANDER,
   PARTICLE_VERTICAL_WANDER,
   PARTICLE_VISIBILITY_HASH,
+  particleVisibilityOptics,
 } from "./particles";
 import type { RenderBudget } from "./quality";
 import {
@@ -19,9 +40,13 @@ import {
   SKIN_VERTEX_STRIDE,
   type SkinOpening,
 } from "./skin-domain";
-import { createSkinGeometry } from "./skin-geometry";
+import { createSkinGeometry, type SkinDrawRange } from "./skin-geometry";
 import { HALO_OPACITY_SCALE } from "./tuning";
-import type { VisualEngineSettings, VisualInputV1 } from "./types";
+import {
+  DEFAULT_LIVING_PREVIEW_TUNING,
+  type VisualEngineSettings,
+  type VisualInputV1,
+} from "./types";
 
 export const ORB_VERTEX = `#version 300 es
 precision highp float;
@@ -213,6 +238,7 @@ uniform float u_drift_phase;
 uniform float u_excitation;
 uniform float u_spread;
 uniform float u_opacity_boost;
+uniform float u_particle_opacity_scale;
 uniform float u_radius;
 uniform float u_point_scale;
 uniform float u_density;
@@ -238,7 +264,7 @@ void main(){
   float visible=step(rank,u_density)*step(.0001,u_density);
   // Depth testing against body/membrane handles occlusion; off-silhouette rear
   // particles remain visible as a subdued part of the surrounding volume.
-  v_alpha=min(.85,a_style.z*(1.+u_opacity_boost*(.15+.85*local))*(.74+.26*smoothstep(-2.2,2.2,point.z)))*visible;
+  v_alpha=min(.85,a_style.z*(1.+u_opacity_boost*(.15+.85*local))*(.74+.26*smoothstep(-2.2,2.2,point.z))*u_particle_opacity_scale)*visible;
   v_tint=a_style.w;
   v_shape=fract(a_orbit.x*.73+a_orbit.w*.31);
   gl_Position=vec4(point.xy*u_scale,-point.z*.25,1.);
@@ -370,7 +396,6 @@ interface FieldUniforms {
 }
 
 interface SkinUniforms {
-  readonly count: WebGLUniformLocation;
   readonly pose: WebGLUniformLocation;
   readonly phase: WebGLUniformLocation;
 }
@@ -403,17 +428,18 @@ const indexedResource = (
   stride: number,
   attributes: readonly { location: number; size: number; offset: number }[],
   owned: ResourceLedger,
+  sharedVertex?: WebGLBuffer,
 ): DrawResource => {
   const vao = gl.createVertexArray();
   if (vao) owned.vaos.push(vao);
-  const vertex = gl.createBuffer();
-  if (vertex) owned.buffers.push(vertex);
+  const vertex = sharedVertex ?? gl.createBuffer();
+  if (vertex && !sharedVertex) owned.buffers.push(vertex);
   const index = gl.createBuffer();
   if (index) owned.buffers.push(index);
   if (!vao || !vertex || !index) throw new Error("WebGL buffer allocation failed");
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, vertex);
-  gl.bufferData(gl.ARRAY_BUFFER, geometry.vertices, gl.STATIC_DRAW);
+  if (!sharedVertex) gl.bufferData(gl.ARRAY_BUFFER, geometry.vertices, gl.STATIC_DRAW);
   for (const attribute of attributes) {
     gl.enableVertexAttribArray(attribute.location);
     gl.vertexAttribPointer(
@@ -431,9 +457,18 @@ const indexedResource = (
   return { vao, vertex, index, count: geometry.indices.length };
 };
 
+/** An optional coupled surface uses one position/normal buffer and two index sets. */
+export interface CoupledSurfaceGeometry {
+  readonly body: IndexedGeometry;
+  readonly film?: { readonly indices: Uint16Array; readonly ranges: readonly SkinDrawRange[] };
+}
+
 export class WebGLBackend implements RendererBackend {
+  readonly browserRenderer?: string;
   readonly kind = "webgl2" as const;
   // Setup-only ownership also covers partially initialized backends. No per-frame allocation.
+  private readonly wire?: ReturnType<typeof indexedResource>;
+  private disposed = false;
   private readonly resources: ResourceLedger = { programs: [], vaos: [], buffers: [] };
   private readonly orbProgram: WebGLProgram;
   private readonly peelProgram: WebGLProgram;
@@ -472,8 +507,16 @@ export class WebGLBackend implements RendererBackend {
       readonly highlight: WebGLUniformLocation;
       readonly emission: WebGLUniformLocation;
       readonly depthOnly: WebGLUniformLocation;
+      readonly liftedAtmosphere?: WebGLUniformLocation;
+      readonly diffusion?: WebGLUniformLocation;
       readonly orientation: WebGLUniformLocation;
     };
+  private readonly previewUniforms?: {
+    readonly bodyMorphology: WebGLUniformLocation;
+    readonly skin: WebGLUniformLocation;
+    readonly skinMorphology: WebGLUniformLocation;
+  };
+  private readonly morphology?: LivingMorphology;
   private readonly haloUniforms: {
     readonly aspect: WebGLUniformLocation;
     readonly intensity: WebGLUniformLocation;
@@ -485,6 +528,7 @@ export class WebGLBackend implements RendererBackend {
     readonly excitation: WebGLUniformLocation;
     readonly spread: WebGLUniformLocation;
     readonly opacityBoost: WebGLUniformLocation;
+    readonly opacityScale: WebGLUniformLocation;
     readonly radius: WebGLUniformLocation;
     readonly pointScale: WebGLUniformLocation;
     readonly scale: WebGLUniformLocation;
@@ -514,24 +558,59 @@ export class WebGLBackend implements RendererBackend {
     private settings: VisualEngineSettings,
     seed: number,
     motion: MotionEvaluator,
+    mode: DesktopMode = "living-connected",
+    palette?: PaletteChoice,
+    preview: LivingPreview = "reference",
+    coupledSurface?: CoupledSurfaceGeometry,
   ) {
+    desktopMode(mode);
+    const info = gl.getExtension?.("WEBGL_debug_renderer_info");
+    if (info) {
+      const renderer: unknown = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+      if (typeof renderer === "string" && renderer.length > 0)
+        this.browserRenderer = renderer.slice(0, 240);
+    }
+    const family = resolveDesktopPalette(mode, palette);
     this.reducedMotionMedia =
       typeof matchMedia === "undefined"
         ? undefined
         : matchMedia("(prefers-reduced-motion: reduce)");
+    const high = budget.quality === "high";
     try {
       this.orbProgram = program(
         gl,
-        ORB_VERTEX,
-        withFineDetail(ORB_FRAGMENT, budget.fineOctaves),
+        previewShape(ORB_VERTEX, preview),
+        withFineDetail(
+          previewBodyOptics(desktopFragment(ORB_FRAGMENT, mode, family), preview),
+          budget.fineOctaves,
+        ),
         this.resources,
       );
       this.peelProgram = program(
         gl,
-        PEEL_VERTEX,
-        withFineDetail(PEEL_FRAGMENT, budget.fineOctaves),
+        previewPeelVertex(PEEL_VERTEX, preview, high),
+        withFineDetail(
+          previewPeelOptics(
+            mode === "gold-experimental" ||
+              mode === "lava-experimental" ||
+              mode === "synthwave-experimental"
+              ? desktopFragment(PEEL_FRAGMENT, mode, family)
+              : PEEL_FRAGMENT,
+            preview,
+            high,
+          ),
+          budget.fineOctaves,
+        ),
         this.resources,
       );
+      if (preview !== "reference") {
+        this.morphology = new LivingMorphology(seed, usesSeamedMorphology(preview));
+        this.previewUniforms = {
+          bodyMorphology: location(gl, this.orbProgram, "u_morph_lobes[0]"),
+          skin: location(gl, this.peelProgram, "u_preview_tuning"),
+          skinMorphology: location(gl, this.peelProgram, "u_morph_lobes[0]"),
+        };
+      }
       this.haloProgram = program(gl, HALO_VERTEX, HALO_FRAGMENT, this.resources);
       this.particleProgram = program(gl, PARTICLE_VERTEX, PARTICLE_FRAGMENT, this.resources);
       this.orbUniforms = {
@@ -549,10 +628,14 @@ export class WebGLBackend implements RendererBackend {
         highlight: location(gl, this.orbProgram, "u_highlight"),
         orientation: location(gl, this.orbProgram, "u_object_orientation"),
       };
-      const openings = budget.peels ? createSkinOpenings(seed) : [];
+      const reference = preview === "reference";
+      const openings = reference && budget.peels ? createSkinOpenings(seed) : [];
       if (budget.fineOctaves >= 2)
         this.contactUniforms = this.createSkinUniforms(this.orbProgram, openings);
-      this.skinUniforms = this.createSkinUniforms(this.peelProgram, openings);
+      this.skinUniforms = this.createSkinUniforms(
+        this.peelProgram,
+        reference ? openings : undefined,
+      );
       this.peelUniforms = {
         ...this.commonUniformLocations(this.peelProgram),
         ...this.fieldUniformLocations(this.peelProgram),
@@ -567,6 +650,12 @@ export class WebGLBackend implements RendererBackend {
         highlight: location(gl, this.peelProgram, "u_highlight"),
         emission: location(gl, this.peelProgram, "u_emission"),
         depthOnly: location(gl, this.peelProgram, "u_depth_only"),
+        liftedAtmosphere: hasLiftedAtmosphere(preview, high)
+          ? location(gl, this.peelProgram, "u_lift_volume")
+          : undefined,
+        diffusion: hasLiftedAtmosphere(preview, high)
+          ? location(gl, this.peelProgram, "u_preview_diffusion")
+          : undefined,
         orientation: location(gl, this.peelProgram, "u_object_orientation"),
       };
       this.haloUniforms = {
@@ -580,6 +669,7 @@ export class WebGLBackend implements RendererBackend {
         excitation: location(gl, this.particleProgram, "u_excitation"),
         spread: location(gl, this.particleProgram, "u_spread"),
         opacityBoost: location(gl, this.particleProgram, "u_opacity_boost"),
+        opacityScale: location(gl, this.particleProgram, "u_particle_opacity_scale"),
         radius: location(gl, this.particleProgram, "u_radius"),
         pointScale: location(gl, this.particleProgram, "u_point_scale"),
         scale: location(gl, this.particleProgram, "u_scale"),
@@ -595,9 +685,11 @@ export class WebGLBackend implements RendererBackend {
       bindProgram(gl, this.peelProgram);
       gl.uniform3f(this.peelUniforms.offsetA, offsetA[0], offsetA[1], offsetA[2]);
       gl.uniform3f(this.peelUniforms.offsetB, offsetB[0], offsetB[1], offsetB[2]);
+      const sphere =
+        coupledSurface?.body ?? createSphereGeometry(budget.sphereLongitude, budget.sphereLatitude);
       this.orb = indexedResource(
         gl,
-        createSphereGeometry(budget.sphereLongitude, budget.sphereLatitude),
+        sphere,
         24,
         [
           { location: 0, size: 3, offset: 0 },
@@ -605,13 +697,38 @@ export class WebGLBackend implements RendererBackend {
         ],
         this.resources,
       );
-      const skin = createSkinGeometry(budget, seed);
+      if (mode === "wireframe-experimental")
+        this.wire = indexedResource(
+          gl,
+          topologyEdges(sphere),
+          24,
+          [
+            { location: 0, size: 3, offset: 0 },
+            { location: 1, size: 3, offset: 12 },
+          ],
+          this.resources,
+          this.orb.vertex,
+        );
+      const sharedFilm = coupledSurface?.film;
+      const skin = sharedFilm
+        ? { ...sharedFilm, vertices: sphere.vertices }
+        : reference
+          ? createSkinGeometry(budget, seed)
+          : createPreviewRibbons(budget, seed, supportsLiftedAtmosphere(preview));
       this.peels = indexedResource(
         gl,
         skin,
-        SKIN_VERTEX_STRIDE * 4,
-        [{ location: 0, size: 3, offset: 0 }],
+        (sharedFilm ? 6 : reference ? SKIN_VERTEX_STRIDE : RIBBON_STRIDE) * 4,
+        sharedFilm || reference
+          ? [{ location: 0, size: 3, offset: 0 }]
+          : [
+              { location: 0, size: 3, offset: 0 },
+              { location: 1, size: 3, offset: 12 },
+              { location: 2, size: 3, offset: 24 },
+              { location: 3, size: 3, offset: 36 },
+            ],
         this.resources,
+        sharedFilm ? this.orb.vertex : undefined,
       );
       this.peelOrder = skin.ranges.map((range) => ({ ...range, z: 0 }));
       this.halo = indexedResource(
@@ -640,17 +757,24 @@ export class WebGLBackend implements RendererBackend {
     }
   }
 
-  private createSkinUniforms(shader: WebGLProgram, openings: readonly SkinOpening[]): SkinUniforms {
+  private skinPoseLocations(shader: WebGLProgram): SkinUniforms {
+    return {
+      pose: location(this.gl, shader, "u_contact_pose"),
+      phase: location(this.gl, shader, "u_contact_phase"),
+    };
+  }
+
+  private createSkinUniforms(
+    shader: WebGLProgram,
+    openings?: readonly SkinOpening[],
+  ): SkinUniforms {
     const gl = this.gl;
     bindProgram(gl, shader);
-    const uniforms = {
-      count: location(gl, shader, "u_contact_count"),
-      pose: location(gl, shader, "u_contact_pose"),
-      phase: location(gl, shader, "u_contact_phase"),
-    };
-    gl.uniform1i(uniforms.count, openings.length);
+    const uniforms = this.skinPoseLocations(shader);
     gl.uniform1f(location(gl, shader, "u_skin_clearance"), this.budget.skinClearance);
-    if (openings.length) {
+    // Preview ribbons use skin clearance and pose, without the reference openings loop.
+    if (openings) gl.uniform1i(location(gl, shader, "u_contact_count"), openings.length);
+    if (openings?.length) {
       const packed = packSkinOpenings(openings);
       for (const name of ["centers", "tangents", "sides", "shapes"] as const)
         gl.uniform4fv(location(gl, shader, `u_contact_${name}[0]`), packed[name]);
@@ -670,6 +794,7 @@ export class WebGLBackend implements RendererBackend {
   }
 
   update(input: VisualInputV1): void {
+    if (this.disposed) return;
     if (
       !this.input ||
       input.streamKey !== this.input.streamKey ||
@@ -679,19 +804,22 @@ export class WebGLBackend implements RendererBackend {
   }
 
   configure(settings: VisualEngineSettings): void {
+    if (this.disposed) return;
     this.settings = settings;
   }
 
   setObjectOrientation(matrix: Float32Array): void {
+    if (this.disposed) return;
     this.objectOrientation.set(matrix);
     const gl = this.gl;
-    gl.useProgram(this.orbProgram);
+    bindProgram(gl, this.orbProgram);
     gl.uniformMatrix3fv(this.orbUniforms.orientation, false, matrix);
-    gl.useProgram(this.peelProgram);
+    bindProgram(gl, this.peelProgram);
     gl.uniformMatrix3fv(this.peelUniforms.orientation, false, matrix);
   }
 
   resize(width: number, height: number, dpr: number): void {
+    if (this.disposed) return;
     const backingWidth = Math.max(1, Math.round(width * dpr));
     const backingHeight = Math.max(1, Math.round(height * dpr));
     if (this.canvas.width !== backingWidth || this.canvas.height !== backingHeight) {
@@ -706,6 +834,7 @@ export class WebGLBackend implements RendererBackend {
   }
 
   render(now: number): void {
+    if (this.disposed) return;
     const gl = this.gl;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!this.input || !this.settings.enabled) return;
@@ -731,12 +860,31 @@ export class WebGLBackend implements RendererBackend {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     bindProgram(gl, this.orbProgram);
+    const previewTuning = this.settings.previewTuning ?? DEFAULT_LIVING_PREVIEW_TUNING;
+    if (this.previewUniforms && this.morphology) {
+      this.morphology.update(frame, previewTuning.bulges);
+      gl.uniform4fv(this.previewUniforms.bodyMorphology, this.morphology.lobes);
+    }
     this.setCommonUniforms(this.orbUniforms, frame);
     gl.uniform1i(this.orbUniforms.lightCount, this.budget.lights);
     this.setOrbUniforms(frame);
     if (this.contactUniforms) this.setSkinPose(this.contactUniforms, frame);
     gl.bindVertexArray(this.orb.vao);
+    if (this.wire) {
+      gl.colorMask(false, false, false, false);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(1, 1);
+    }
     gl.drawElements(gl.TRIANGLES, this.orb.count, gl.UNSIGNED_SHORT, 0);
+    if (this.wire) {
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.colorMask(true, true, true, true);
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(false);
+      gl.bindVertexArray(this.wire.vao);
+      gl.drawElements(gl.LINES, this.wire.count, gl.UNSIGNED_SHORT, 0);
+      gl.depthFunc(gl.LESS);
+    }
 
     // Six connected chart ranges are ordered back-to-front. Soft alpha must not
     // write depth and punch holes through later overlapping layers.
@@ -744,6 +892,11 @@ export class WebGLBackend implements RendererBackend {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     bindProgram(gl, this.peelProgram);
+    if (this.previewUniforms && this.morphology) {
+      const { lift, translucency, bulges, atmosphere } = previewTuning;
+      gl.uniform4f(this.previewUniforms.skin, lift, translucency, bulges, atmosphere);
+      gl.uniform4fv(this.previewUniforms.skinMorphology, this.morphology.lobes);
+    }
     this.setCommonUniforms(this.peelUniforms, frame);
     gl.uniform1i(this.peelUniforms.lightCount, this.budget.lights);
     this.setPeelUniforms(frame);
@@ -781,8 +934,21 @@ export class WebGLBackend implements RendererBackend {
       sheet.z = -Math.sin(frame.precession) * x + Math.cos(frame.precession) * tiltZ;
     }
     this.peelOrder.sort((a, b) => a.z - b.z);
-    for (const sheet of this.peelOrder)
+    const atmosphere = this.peelUniforms.liftedAtmosphere;
+    const diffusion = this.peelUniforms.diffusion;
+    const showAtmosphere = atmosphere !== undefined && previewTuning.atmosphere > 0;
+    if (showAtmosphere && diffusion) gl.uniform1f(diffusion, previewTuning.diffusion);
+    for (const sheet of this.peelOrder) {
+      // Composite the near-body samples before their translucent peel.
+      if (showAtmosphere) {
+        for (let layer = 1; layer <= 2; layer++) {
+          gl.uniform1i(atmosphere, layer);
+          gl.drawElements(gl.TRIANGLES, sheet.count, gl.UNSIGNED_SHORT, sheet.offset);
+        }
+        gl.uniform1i(atmosphere, 0);
+      }
       gl.drawElements(gl.TRIANGLES, sheet.count, gl.UNSIGNED_SHORT, sheet.offset);
+    }
     gl.depthFunc(gl.LESS);
 
     gl.depthMask(false);
@@ -798,8 +964,14 @@ export class WebGLBackend implements RendererBackend {
     gl.uniform1f(this.particleUniforms.excitation, frame.particleExcitation);
     gl.uniform1f(this.particleUniforms.spread, frame.reactivity.particleSpread);
     gl.uniform1f(this.particleUniforms.opacityBoost, frame.reactivity.particleOpacity);
+    const optics = particleVisibilityOptics(
+      this.settings.strongerParticles === true,
+      this.budget.quality,
+      this.settings.particleDensity,
+    );
+    gl.uniform1f(this.particleUniforms.opacityScale, optics.opacity);
     gl.uniform1f(this.particleUniforms.radius, frame.radius);
-    gl.uniform1f(this.particleUniforms.pointScale, this.pointScale);
+    gl.uniform1f(this.particleUniforms.pointScale, this.pointScale * optics.size);
     gl.uniform1f(this.particleUniforms.density, this.settings.particleDensity);
     gl.uniform2f(this.particleUniforms.scale, this.scaleX, this.scaleY);
     gl.bindVertexArray(this.particles.vao);
@@ -867,7 +1039,8 @@ export class WebGLBackend implements RendererBackend {
       uniforms.intensity,
       Math.min(
         1,
-        this.settings.intensity +
+        0.82 * (Math.min(this.settings.intensity, 0.82) / 0.82) ** 1.5 +
+          Math.max(0, this.settings.intensity - 0.82) +
           frame.reactivity.outputPulse * 0.32 +
           frame.reactivity.inputPresence * 0.08 +
           frame.reasoningCue * 0.04,
@@ -914,6 +1087,8 @@ export class WebGLBackend implements RendererBackend {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     const gl = this.gl;
     for (const vao of this.resources.vaos.splice(0)) gl.deleteVertexArray(vao);
     for (const buffer of this.resources.buffers.splice(0)) gl.deleteBuffer(buffer);
@@ -928,7 +1103,12 @@ export function createWebGLBackend(
   settings: VisualEngineSettings,
   seed: number,
   motion: MotionEvaluator,
+  mode: DesktopMode = "living-connected",
+  palette?: PaletteChoice,
+  preview: LivingPreview = "reference",
 ): WebGLBackend | null {
+  desktopMode(mode);
+  resolveDesktopPalette(mode, palette);
   let gl: WebGL2RenderingContext | null;
   try {
     gl = canvas.getContext("webgl2", {
@@ -948,7 +1128,19 @@ export function createWebGLBackend(
     return null;
   }
   try {
-    return new WebGLBackend(canvas, gl, budget, settings, seed, motion);
+    const backend = new WebGLBackend(
+      canvas,
+      gl,
+      budget,
+      settings,
+      seed,
+      motion,
+      mode,
+      palette,
+      preview,
+    );
+    if (canvas.dataset) delete canvas.dataset.samWebglFailure;
+    return backend;
   } catch (error) {
     if (canvas.dataset)
       canvas.dataset.samWebglFailure =

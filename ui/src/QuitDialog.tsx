@@ -16,6 +16,7 @@ export function QuitDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const title = useId();
+  const description = useId();
   useEffect(() => {
     if (open) {
       dialog.current?.showModal();
@@ -29,24 +30,31 @@ export function QuitDialog({
       ref={dialog}
       className="quit-confirmation"
       aria-labelledby={title}
+      aria-describedby={description}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && (event.nativeEvent.isComposing || event.defaultPrevented))
+          event.preventDefault();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
       }}
     >
       <h2 id={title}>{mode === "restart" ? "Restart Sam?" : "Quit Sam?"}</h2>
-      <p>
+      <p id={description}>
         {mode === "restart"
           ? "Cancel running work and restart Sam's managed core. External model services stay untouched."
-          : "Stop Sam and cancel running work. If this window stays open, you can safely close it."}
+          : "Close Sam, cancel running work and revoke active tool permissions. Sam retires resources it owns. External models and services remain running."}
       </p>
       {mode === "quit" && exitSummary && <p>{exitSummary}</p>}
-      <button type="button" onClick={onConfirm}>
-        Confirm {mode}
-      </button>{" "}
-      <button ref={cancel} type="button" onClick={onCancel}>
-        Cancel
-      </button>
+      <div className="quit-confirmation__actions">
+        <button ref={cancel} type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" onClick={onConfirm}>
+          Confirm {mode}
+        </button>
+      </div>
     </dialog>
   );
 }

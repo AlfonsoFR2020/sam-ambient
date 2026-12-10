@@ -14,7 +14,7 @@ from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from sam_ambient.adapters.http import HttpxJsonTransport
+from sam_ambient.adapters.http import HttpStatusError, HttpxJsonTransport
 from sam_ambient.adapters.ollama import DEFAULT_OLLAMA_BASE_URL, OllamaProvider
 from sam_ambient.adapters.ollama.provider import normalize_ollama_base_url
 from sam_ambient.adapters.openai_compatible import OpenAICompatibleProvider
@@ -79,14 +79,14 @@ def local_url(value: str) -> str:
 
 
 def find_lms() -> str | None:
-    found = shutil.which("lms")
-    if found:
-        return found
+    """Only probe the provider's per-user installation locations."""
     for directory in (Path.home() / ".lmstudio/bin", Path.home() / ".cache/lm-studio/bin"):
-        for name in ("lms.exe", "lms") if os.name == "nt" else ("lms",):
-            candidate = directory / name
-            if candidate.is_file():
+        candidate = directory / ("lms.exe" if os.name == "nt" else "lms")
+        try:
+            if candidate.is_file() and candidate.resolve(strict=True) == candidate:
                 return str(candidate)
+        except OSError:
+            continue
     return None
 
 
@@ -108,9 +108,11 @@ async def lms_status(executable: str, subject: str) -> dict:
                 stderr=asyncio.subprocess.DEVNULL,
             )
             assert process.stdout is not None
-            raw = await process.stdout.read(16_385)
-            if len(raw) > 16_384:
-                return {}
+            raw = bytearray()
+            while chunk := await process.stdout.read(16_385 - len(raw)):
+                raw.extend(chunk)
+                if len(raw) > 16_384:
+                    return {}
             if await process.wait() != 0:
                 return {}
             body = json.loads(raw)
@@ -210,9 +212,40 @@ class LocalService:
     daemon_running: bool | None = None
     started_by_sam: bool = False
     server_running: bool | None = None
-    models_loaded_by_sam: list[str] = field(default_factory=list, repr=False)
     inventory_status: str = "unavailable"
     inventory_retryable: bool = False
+    cli_state: str = "unknown"
+    endpoint_source: str = "default"
+    inventory_source: str = "unknown"
+
+
+def _lm_native_v1(body: dict) -> tuple[list[str], list[str], list[str]] | None:
+    rows = body.get("models")
+    if not isinstance(rows, list) or any(
+        not isinstance(row, dict)
+        or not isinstance(row.get("type"), str)
+        or not isinstance(row.get("key"), str)
+        for row in rows
+    ):
+        return None
+    chat = [row for row in rows if row["type"] == "llm"]
+    installed = _ids(chat, "key")
+    unavailable = []
+    loaded = []
+    for row in chat:
+        instances = row.get("loaded_instances")
+        if isinstance(instances, list) and (
+            not instances
+            or all(isinstance(item, dict) and isinstance(item.get("id"), str) for item in instances)
+        ):
+            if not instances:
+                unavailable.extend(_ids([row], "key"))
+            else:
+                aliases = _ids(instances, "id")
+                loaded.extend(aliases)
+                if row["key"] not in aliases:
+                    unavailable.extend(_ids([row], "key"))
+    return installed, loaded, unavailable
 
 
 @dataclass
@@ -247,45 +280,22 @@ class Discovery:
             self.owned_processes.clear()
             return tuple(results)
 
-        if policy.model_on_exit == "unload_if_sam_loaded":
-            if self.selected and not self.selected.models_loaded_by_sam:
-                results.append(
-                    CleanupResult(
-                        "model",
-                        self.selected.id,
-                        CleanupStatus.SKIPPED,
-                        "selected model was not loaded by Sam",
-                    )
+        if policy.model_on_exit == "unload_if_sam_loaded" and self.selected:
+            results.append(
+                CleanupResult(
+                    "model",
+                    self.selected.id,
+                    CleanupStatus.SKIPPED,
+                    "Sam cannot verify model load ownership; manage the load in the provider",
                 )
-            for service in self.services:
-                for model in tuple(service.models_loaded_by_sam):
-                    try:
-                        result = await unload_owned_model(service, model)
-                    except Exception as error:
-                        result = CleanupResult(
-                            "model", service.id, CleanupStatus.FAILED, type(error).__name__
-                        )
-                    results.append(result)
-                    log.info(
-                        "Model cleanup provider=%s model=%s status=%s detail=%s",
-                        service.id,
-                        model,
-                        result.status,
-                        result.detail,
-                    )
-                service.models_loaded_by_sam.clear()
+            )
         if policy.provider_on_exit == "stop_if_sam_started":
-            if self.selected and not self.selected.started_by_sam:
-                results.append(
-                    CleanupResult(
-                        "provider",
-                        self.selected.id,
-                        CleanupStatus.SKIPPED,
-                        "service was already running before Sam",
-                    )
-                )
+            if self.selected and (
+                self.selected.id == "lm-studio" or not self.selected.started_by_sam
+            ):
+                results.append(await stop_owned_service(self.selected, []))
             for service in self.services:
-                if not service.started_by_sam:
+                if service.id == "lm-studio" or not service.started_by_sam:
                     continue
                 try:
                     result = await stop_owned_service(service, self.owned_processes)
@@ -315,19 +325,7 @@ class Discovery:
 
     def to_dict(self) -> dict:
         return {
-            "providers": [
-                {
-                    key: value
-                    for key, value in asdict(service).items()
-                    if key != "models_loaded_by_sam"
-                }
-                | {
-                    "selected_model_loaded_by_sam": bool(
-                        service is self.selected and self.model in service.models_loaded_by_sam
-                    )
-                }
-                for service in self.services
-            ],
+            "providers": [asdict(service) for service in self.services],
             "selection": {
                 "provider": self.selected.id if self.selected else None,
                 "model": self.model,
@@ -364,14 +362,6 @@ async def cleanup_discoveries(
             services[key] = replace(
                 service,
                 started_by_sam=service.started_by_sam or bool(previous and previous.started_by_sam),
-                models_loaded_by_sam=list(
-                    dict.fromkeys(
-                        [
-                            *(previous.models_loaded_by_sam if previous else []),
-                            *service.models_loaded_by_sam,
-                        ]
-                    )
-                ),
             )
         for process in snapshot.owned_processes:
             if not any(process is existing for existing in owned_processes):
@@ -390,7 +380,6 @@ async def cleanup_discoveries(
             snapshot._closed = True
             snapshot.owned_processes.clear()
             for service in snapshot.services:
-                service.models_loaded_by_sam.clear()
                 service.started_by_sam = False
 
 
@@ -417,6 +406,7 @@ async def probe_service(service: LocalService) -> None:
     service.models = []
     installed = service.installed_models.copy()
     service.available_models = installed
+    service.inventory_source = "unknown"
     transport = HttpxJsonTransport(
         trust_env=False, verify=service.endpoint.startswith("https:"), max_response_bytes=512 * 1024
     )
@@ -456,40 +446,43 @@ async def probe_service(service: LocalService) -> None:
                     "GET", service.endpoint + "/models", timeout_s=2, cancellation=token
                 )
                 service.models = _ids(body.get("data"), "id")
+                if not isinstance(body.get("data"), list):
+                    service.detail = "Endpoint returned an incompatible model inventory response"
+                    return
+                service.inventory_source = "compatible"
                 service.available_models = service.models.copy()
                 if service.id == "lm-studio":
                     service.installed_models = sorted(set(installed + service.models))
                     service.available_models = service.installed_models.copy()
+                    native_base = service.endpoint.removesuffix("/v1")
+                    native_v1 = None
                     try:
-                        native = await transport.request_json(
-                            "GET",
-                            service.endpoint.removesuffix("/v1") + "/api/v0/models",
-                            timeout_s=1,
-                            cancellation=token,
+                        native_v1 = _lm_native_v1(
+                            await transport.request_json(
+                                "GET",
+                                native_base + "/api/v1/models",
+                                timeout_s=0.5,
+                                cancellation=token,
+                            )
                         )
-                        rows = native.get("data")
-                        if isinstance(rows, list):
-                            native_available = _ids(rows, "id")
-                            service.installed_models = sorted(
-                                set(service.installed_models + native_available)
-                            )
-                            if native_available:
-                                service.inventory_status = "available"
-                                service.inventory_retryable = False
-                            service.available_models = service.installed_models.copy()
-                            native_loaded = _ids(
-                                [
-                                    row
-                                    for row in rows
-                                    if isinstance(row, dict) and row.get("state") == "loaded"
-                                ],
-                                "id",
-                            )
-                            if rows:
-                                service.models = native_loaded
                     except Exception:
-                        # Older compatible-only servers advertise callable models in /v1/models.
-                        pass
+                        pass  # Legacy servers expose the v0 schema.
+                    if native_v1 is not None:
+                        native_installed, native_loaded, native_unloaded = native_v1
+                        service.inventory_source = "native_v1"
+                        service.installed_models = sorted(set(installed + native_installed))
+                        service.available_models = sorted(
+                            set(service.installed_models + native_loaded)
+                        )
+                        service.models = sorted(
+                            (set(service.models) - set(native_unloaded)) | set(native_loaded)
+                        )
+                        service.inventory_status = (
+                            "available" if service.available_models else "empty"
+                        )
+                        service.inventory_retryable = False
+                    else:
+                        await _probe_lm_native_v0(service, transport, token, native_base)
             service.running = True
             if service.id == "lm-studio" and service.installed_models:
                 service.inventory_status = "available"
@@ -505,10 +498,56 @@ async def probe_service(service: LocalService) -> None:
                 if service.id == "lm-studio" and service.inventory_status != "empty"
                 else "server running; no conversational model installed"
             )
+    except HttpStatusError as error:
+        service.detail = (
+            "Endpoint answered HTTP 503; model inventory is unavailable. "
+            "Check the local provider for readiness, then Rescan."
+            if error.status == 503
+            else "Endpoint requires authorization; check the local provider configuration"
+            if error.status in {401, 403}
+            else f"Endpoint rejected the model inventory request (HTTP {error.status})"
+        )
     except Exception as error:
         service.detail = f"unreachable ({type(error).__name__})"
     finally:
         await transport.aclose()
+
+
+async def _probe_lm_native_v0(
+    service: LocalService, transport: HttpxJsonTransport, token: CancellationToken, native_base: str
+) -> None:
+    try:
+        native = await transport.request_json(
+            "GET",
+            native_base + "/api/v0/models",
+            timeout_s=1,
+            cancellation=token,
+        )
+        rows = native.get("data")
+        if isinstance(rows, list):
+            service.inventory_source = "native_v0"
+            native_available = _ids(rows, "id")
+            service.installed_models = sorted(set(service.installed_models + native_available))
+            if native_available:
+                service.inventory_status = "available"
+                service.inventory_retryable = False
+            service.available_models = service.installed_models.copy()
+            native_loaded = _ids(
+                [row for row in rows if isinstance(row, dict) and row.get("state") == "loaded"],
+                "id",
+            )
+            native_unloaded = _ids(
+                [row for row in rows if isinstance(row, dict) and row.get("state") == "not-loaded"],
+                "id",
+            )
+            # Native status can be partial or use a different schema.
+            # Apply explicit state per ID; preserve other callable IDs.
+            service.models = sorted(
+                (set(service.models) - set(native_unloaded)) | set(native_loaded)
+            )
+    except Exception:
+        # Older compatible-only servers advertise callable models in /v1/models.
+        pass
 
 
 async def _local_command(argv: tuple[str, ...], *, timeout_s: float = 20) -> None:
@@ -533,49 +572,22 @@ async def _local_command(argv: tuple[str, ...], *, timeout_s: float = 20) -> Non
             await process.wait()
 
 
-async def unload_owned_model(service: LocalService, model: str) -> CleanupResult:
-    """Best-effort provider-neutral release with fail-closed provider support."""
-    if service.id == "lm-studio":
-        await probe_service(service)
-        if not service.running:
-            return CleanupResult("model", service.id, CleanupStatus.FAILED, "provider unavailable")
-    if model not in service.models:
-        return CleanupResult("model", service.id, CleanupStatus.SUCCEEDED, "already absent")
-    if service.id != "lm-studio" or not service.executable:
-        return CleanupResult(
-            "model", service.id, CleanupStatus.UNSUPPORTED, "adapter has no safe unload operation"
-        )
-    try:
-        await _local_command((service.executable, "unload", model), timeout_s=8)
-    except (OSError, RuntimeError, TimeoutError) as error:
-        return CleanupResult("model", service.id, CleanupStatus.FAILED, type(error).__name__)
-    await probe_service(service)
-    if not service.running or model in service.models:
-        return CleanupResult(
-            "model", service.id, CleanupStatus.FAILED, "model unload not confirmed by provider"
-        )
-    return CleanupResult("model", service.id, CleanupStatus.SUCCEEDED, "unloaded; confirmed absent")
-
-
 async def stop_owned_service(
     service: LocalService, owned_processes: list[asyncio.subprocess.Process]
 ) -> CleanupResult:
+    if service.id == "lm-studio":
+        # A running server on the same port may have been replaced. The CLI
+        # targets the currently running server and provides no owned handle.
+        return CleanupResult(
+            "provider",
+            service.id,
+            CleanupStatus.SKIPPED,
+            "Sam cannot verify LM Studio server ownership; manage it in LM Studio",
+        )
     if not service.started_by_sam:
-        return CleanupResult("provider", service.id, CleanupStatus.SKIPPED, "external ownership")
-    if service.id == "lm-studio" and service.executable:
-        try:
-            await _local_command((service.executable, "server", "stop"), timeout_s=8)
-        except (OSError, RuntimeError, TimeoutError) as error:
-            return CleanupResult("provider", service.id, CleanupStatus.FAILED, type(error).__name__)
-        status = await lms_status(service.executable, "server")
-        if status.get("running") is not False:
-            return CleanupResult(
-                "provider", service.id, CleanupStatus.FAILED, "server stop not confirmed"
-            )
-        service.running = False
-        service.server_running = False
-        service.models.clear()
-        return CleanupResult("provider", service.id, CleanupStatus.SUCCEEDED, "stopped; confirmed")
+        return CleanupResult(
+            "provider", service.id, CleanupStatus.SKIPPED, "Sam has no owned service handle"
+        )
     if service.id == "ollama" and owned_processes:
         failed = False
         for process in tuple(owned_processes):
@@ -697,12 +709,9 @@ async def bootstrap_service(
                 await probe_service(service)
                 if model not in service.models:
                     raise RuntimeError("loaded model was not advertised by the serving endpoint")
-                service.models_loaded_by_sam.append(model)
             if service.started_by_sam:
                 service.detail += "; started by Sam" + (
-                    "; eligible for configured ownership-aware exit cleanup"
-                    if service.id == "lm-studio"
-                    else ""
+                    "; manage server shutdown in LM Studio" if service.id == "lm-studio" else ""
                 )
             else:
                 service.detail += "; already running; reused"
@@ -728,11 +737,14 @@ async def discover_local(
         raise ValueError("unsupported local provider")
     if provider == "openai-compatible" and not base_url:
         raise ValueError("--base-url is required for an explicit compatible provider")
-    lms = find_lms()
-    daemon, server, installed_lm = (
-        await asyncio.gather(lms_status(lms, "daemon"), lms_status(lms, "server"), lms_models(lms))
-        if lms
-        else ({}, {}, ModelInventory("unavailable"))
+    configured_lm = base_url if provider == "lm-studio" else None
+    configured_lm = local_url(configured_lm) if configured_lm else None
+    lms = None if configured_lm else find_lms()
+    daemon = await lms_status(lms, "daemon") if lms else {}
+    server, installed_lm = (
+        await asyncio.gather(lms_status(lms, "server"), lms_models(lms))
+        if lms and daemon.get("status") == "running"
+        else ({}, ModelInventory("unavailable"))
     )
     lm_url = LM_STUDIO_URL
     if server.get("running") is True and type(server.get("port")) is int:
@@ -746,11 +758,34 @@ async def discover_local(
         LocalService("ollama", ollama_url, shutil.which("ollama")),
         LocalService(
             "lm-studio",
-            local_url(base_url if provider == "lm-studio" and base_url else lm_url),
-            lms or shutil.which("llmster"),
+            configured_lm or lm_url,
+            lms,
         ),
     ]
-    services[1].daemon_running = daemon.get("status") == "running" if daemon else None
+    daemon_status = daemon.get("status")
+    services[1].daemon_running = (
+        daemon_status == "running"
+        if daemon_status in ("running", "not-running", "stopped")
+        else None
+    )
+    services[1].cli_state = (
+        "endpoint_only"
+        if configured_lm
+        else "missing"
+        if not lms
+        else "daemon_stopped"
+        if services[1].daemon_running is False
+        else "running"
+        if services[1].daemon_running is True
+        else "unusable"
+    )
+    services[1].endpoint_source = (
+        "configured"
+        if configured_lm
+        else "cli"
+        if server.get("running") is True and server.get("port") == urlsplit(lm_url).port
+        else "default"
+    )
     services[1].server_running = server.get("running") if server else None
     services[1].installed_models = list(installed_lm.models)
     services[1].available_models = list(installed_lm.models)
@@ -764,11 +799,10 @@ async def discover_local(
         services.append(LocalService("openai-compatible", local_url(compatible_url)))
     await asyncio.gather(*(probe_service(service) for service in services))
     for service in services:
-        if not service.running and not service.executable:
+        if not service.running and not service.executable and service.id == "ollama":
             service.detail += "; CLI not found; start external service or install runtime"
     lm = next(service for service in services if service.id == "lm-studio")
-    # ls can time out before the daemon it wakes becomes observable.
-    # Generic CLI failure needs observed service life to justify readiness retry.
+    # Only retry inventory requests against an observed running daemon or API.
     lm.inventory_retryable = lm.inventory_retryable and (
         lm.inventory_status == "timeout"
         or bool(lm.running or lm.daemon_running or lm.server_running)
@@ -779,8 +813,18 @@ async def discover_local(
         lm.running,
         len(lm.installed_models),
     )
-    if lm.executable and not lm.running:
-        lm.detail += "; installed; Sam can start it after a model is selected"
+    if not lm.running:
+        recovery = {
+            "endpoint_only": "Check the configured endpoint and local server setting.",
+            "missing": "LM Studio CLI not found in a supported install location. "
+            "Start the local server or configure its endpoint.",
+            "daemon_stopped": "LM Studio CLI reports the daemon is stopped. "
+            "Start the desired local server manually and Rescan.",
+            "unusable": "LM Studio CLI did not confirm installation readiness. "
+            "Start the desired local server manually or configure its endpoint.",
+            "running": "LM Studio daemon is running. Check its local server and port, then Rescan.",
+        }
+        lm.detail += "; " + recovery[lm.cli_state]
     explicit_provider = provider != "auto" or base_url is not None
     owned: list[asyncio.subprocess.Process] = []
     order = services.copy()
@@ -799,7 +843,7 @@ async def discover_local(
         )
         if target:
             desired = (target.id, model)
-        elif provider == "lm-studio":
+        elif provider in {"lm-studio", "openai-compatible"}:
             desired = (provider, model)  # Preserve intent, never claim availability.
     elif preferred and not explicit_provider:
         target = next((item for item in services if item.id == preferred[0]), None)
@@ -832,6 +876,14 @@ async def discover_local(
                 ):
                     continue
                 if not service.running or desired[1] not in service.models:
+                    if service.id == "lm-studio" and not (
+                        model
+                        and service.running
+                        and service.server_running
+                        and service.endpoint_source == "cli"
+                        and service.cli_state == "running"
+                    ):
+                        continue
                     if progress is None:
                         await bootstrap_service(service, desired[1], owned)
                     else:
@@ -866,6 +918,26 @@ async def discover_local(
         reason += "; " + (
             "started by Sam" if selected.started_by_sam else "already running; reused"
         )
+    elif provider == "lm-studio" and model:
+        if not lm.running:
+            reason = lm.detail
+        elif model in lm.installed_models:
+            reason = (
+                "The requested LM Studio model is installed but not loaded. "
+                "Load it locally, then Rescan."
+            )
+        elif lm.inventory_source in {"native_v0", "native_v1"}:
+            reason = "The requested LM Studio model or alias is missing from the local inventory."
+        else:
+            reason = "LM Studio did not advertise the requested alias. Check it, then Rescan."
+    elif provider == "openai-compatible":
+        compatible = next(service for service in services if service.id == provider)
+        if model and compatible.running and model not in compatible.models:
+            reason = (
+                "The local endpoint does not advertise the requested alias. Check it, then Rescan."
+            )
+        elif len(candidates) <= 1 or desired:
+            reason = compatible.detail
     chosen = desired[1] if desired and selected else None
     return Discovery(
         services,

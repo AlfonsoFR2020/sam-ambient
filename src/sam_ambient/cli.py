@@ -13,7 +13,7 @@ import shutil
 import sys
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from importlib.resources import files
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -31,16 +31,20 @@ from sam_ambient.adapters.local_discovery import (
     LifecycleIntent,
     cleanup_discoveries,
     discover_local,
+    local_url,
+    probe_service,
     provider_for,
 )
 from sam_ambient.adapters.ollama import (
     DEFAULT_OLLAMA_BASE_URL,
     OllamaProvider,
 )
+from sam_ambient.adapters.ollama.embeddings import OllamaEmbeddingAdapter
 from sam_ambient.adapters.openai_compatible import OpenAICompatibleProvider
 from sam_ambient.adapters.stt import (
     DEFAULT_WHISPER_CPP_URL,
     SpeechRecognitionError,
+    SpeechRecognitionUnavailable,
     WhisperCppServerSTT,
     local_asset_status,
 )
@@ -48,7 +52,9 @@ from sam_ambient.adapters.tts import SystemTextToSpeech, TextToSpeechUnavailable
 from sam_ambient.adapters.ui.demo import run_demo_bridge
 from sam_ambient.adapters.vad import WebRtcVoiceActivityDetector
 from sam_ambient.configuration import ConfigurationError, SamSettings, configure_namespace
+from sam_ambient.core.cleanup import CleanupOutcome, CleanupState, ShutdownOutcome
 from sam_ambient.core.memory import default_memory_path
+from sam_ambient.core.memory.hybrid import HybridMemoryStrategy
 from sam_ambient.core.owner import read_owner_bootstrap
 from sam_ambient.core.providers import (
     DataBoundary,
@@ -58,55 +64,18 @@ from sam_ambient.core.providers import (
     ModelEventKind,
     ProviderError,
 )
+from sam_ambient.core.providers.connection_profiles import ConnectionProfile
 from sam_ambient.core.turns import CancellationToken, OperationCancelled
 from sam_ambient.diagnostic_log import diagnostic
 from sam_ambient.diagnostics import ReadinessLevel, classify_readiness
 from sam_ambient.lifecycle import parent_stop_event, serve_until_stop
 from sam_ambient.logging_config import add_logging_arguments, configure_logging, log_value
-from sam_ambient.runtime import RuntimeConfig, RuntimeVoiceAdapters, SamRuntime
+from sam_ambient.runtime import ProviderRefresh, RuntimeConfig, RuntimeVoiceAdapters, SamRuntime
 from sam_ambient.static_server import StaticUiServer, StaticUiUnavailable
 from sam_ambient.supervisor import SupervisorStore, UpdateError, UpdateStore, read_active_pointer
 from sam_ambient.supervisor.browser import BrowserHandoff, ui_http_ready
 
 log = logging.getLogger(__name__)
-
-
-def _restore_instance_resource_ownership(
-    discovery: Discovery | None, ownership: dict[str, object]
-) -> None:
-    if discovery is None:
-        return
-    models = ownership.get("lm_studio_models", [])
-    if not isinstance(models, list):
-        return
-    claimed = {item for item in models if isinstance(item, str)}
-    for service in discovery.services:
-        if service.id == "lm-studio":
-            if ownership.get("lm_studio_service_started") is True and service.running:
-                service.started_by_sam = True
-            service.models_loaded_by_sam = sorted(
-                set(service.models_loaded_by_sam) | claimed.intersection(service.models)
-            )
-
-
-def _instance_resource_ownership(discovery: Discovery | None) -> dict[str, object]:
-    if discovery is None:
-        return {"lm_studio_models": [], "lm_studio_service_started": False}
-    models = {
-        model
-        for service in discovery.services
-        if service.id == "lm-studio"
-        for model in service.models_loaded_by_sam
-        if model in service.models
-    }
-    service_started = any(
-        service.id == "lm-studio" and service.started_by_sam and service.running
-        for service in discovery.services
-    )
-    return {
-        "lm_studio_models": sorted(models),
-        "lm_studio_service_started": service_started,
-    }
 
 
 def _add_provider_arguments(parser: argparse.ArgumentParser) -> None:
@@ -164,6 +133,7 @@ def build_parser() -> argparse.ArgumentParser:
     runtime.add_argument("--config", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     _add_provider_arguments(runtime)
     runtime.add_argument("--port", type=int, default=8765, help="Loopback WebSocket port")
+    runtime.add_argument("--owner-ui-port", type=int, help=argparse.SUPPRESS)
     runtime.add_argument(
         "--root",
         default=".",
@@ -173,6 +143,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-workspace-write",
         action="store_true",
         help="Permit approval-gated files.write within the authorized workspace root",
+    )
+    runtime.add_argument(
+        "--console-git-status-preview",
+        action="store_true",
+        help="Enable the owner-reviewed Console Git status simulation",
+    )
+    runtime.add_argument(
+        "--workspace-proposals",
+        action="store_true",
+        help="Let local models suggest workspace operations for individual owner review",
     )
     runtime.add_argument(
         "--allow-cloud",
@@ -476,7 +456,11 @@ async def run_doctor(args: argparse.Namespace) -> int:
                     for voice in await tts.list_voices()
                 ][:64]
             finally:
-                await tts.aclose()
+                outcome = await tts.aclose()
+                if isinstance(outcome, CleanupOutcome) and not outcome.resources_released:
+                    raise _RuntimeCleanupUnresolved(tts)
+        except _RuntimeCleanupUnresolved:
+            raise
         except Exception as error:
             tts_detail = str(error)[:300]
             voices = []
@@ -633,30 +617,6 @@ def _print_doctor(report: dict[str, object], *, verbose: bool = False) -> None:
     print(f"Authorized roots: {', '.join(report['authorized_roots'])}")
 
 
-async def _unload_selected_model(discoveries, provider_id: str, model_id: str):
-    """Explicit authenticated owner request; never stops the external service."""
-    from sam_ambient.adapters.local_discovery import CleanupStatus, unload_owned_model
-    from sam_ambient.runtime import ProviderRefresh
-
-    service = next(
-        (s for d in reversed(discoveries) for s in d.services if s.id == provider_id), None
-    )
-    if service is None or service.id != "lm-studio":
-        raise RuntimeError("Provider has no supported owner unload operation")
-    outcome = await unload_owned_model(service, model_id)
-    if outcome.status is not CleanupStatus.SUCCEEDED:
-        raise RuntimeError("Could not confirm requested model unload")
-    for discovery in discoveries:
-        for entry in discovery.services:
-            if entry.id == provider_id:
-                entry.models_loaded_by_sam = [
-                    m for m in entry.models_loaded_by_sam if m != model_id
-                ]
-    return ProviderRefresh(
-        None, None, "Owner model unload confirmed", tuple(discoveries[-1].to_dict()["providers"])
-    )
-
-
 def _exit_cleanup_policy(args: argparse.Namespace, policy: CleanupPolicy) -> CleanupPolicy:
     """Session flags never mutate settings; a kept model also needs its endpoint."""
     keep_model = getattr(args, "keep_model", False)
@@ -666,18 +626,91 @@ def _exit_cleanup_policy(args: argparse.Namespace, policy: CleanupPolicy) -> Cle
     )
 
 
+async def _check_connection_profile(
+    profile: ConnectionProfile, discovery: Discovery | None
+) -> ProviderRefresh:
+    """Validate one exact loopback route with a read-only inventory request."""
+    if profile.endpoint is not None:
+        candidate = (
+            OllamaProvider(
+                base_url=profile.endpoint,
+                data_boundary=DataBoundary.LOCAL,
+                generation=profile.generation,
+            )
+            if profile.provider == "ollama"
+            else OpenAICompatibleProvider(
+                provider_id=profile.provider,
+                base_url=profile.endpoint,
+                data_boundary=DataBoundary.LOCAL,
+                generation=profile.generation,
+            )
+        )
+        selected = False
+        try:
+            await candidate.pin_profile_model(profile.model, CancellationToken())
+            if not profile.matches(candidate, profile.model):
+                return ProviderRefresh(None, None, "Saved endpoint identity changed", ())
+            selected = True
+            return ProviderRefresh(
+                candidate,
+                profile.model,
+                {
+                    "ollama": "Exact local Ollama alias and inventory digest confirmed",
+                    "lm-studio": "Exact LM Studio alias and loaded chat instance confirmed",
+                    "openai-compatible": "Exact local alias advertised; loaded state is unknown",
+                }[profile.provider],
+                (),
+            )
+        except ProviderError:
+            reason = (
+                "LM Studio requires an already loaded chat instance advertised by its v1 inventory"
+                if profile.provider == "lm-studio"
+                else "Saved local endpoint or model is unavailable"
+            )
+            return ProviderRefresh(None, None, reason, ())
+        finally:
+            if not selected:
+                await candidate.aclose()
+    if discovery is not None:
+        for entry in discovery.services:
+            if entry.id != profile.provider:
+                continue
+            service = replace(entry, endpoint=local_url(entry.endpoint))
+            candidate = provider_for(service)
+            selected = False
+            try:
+                if not profile.matches(candidate, profile.model):
+                    continue
+                await probe_service(service)
+                if service.running and profile.model in service.models:
+                    reason = "Saved local endpoint and exact model confirmed"
+                    checked = replace(
+                        discovery,
+                        services=[
+                            service if item is entry else item for item in discovery.services
+                        ],
+                        selected=service,
+                        model=profile.model,
+                        reason=reason,
+                    )
+                    result = ProviderRefresh(
+                        candidate, profile.model, reason, tuple(checked.to_dict()["providers"])
+                    )
+                    selected = True
+                    return result
+                break
+            finally:
+                if not selected:
+                    await candidate.aclose()
+    return ProviderRefresh(None, None, "Saved local endpoint or model is unavailable", ())
+
+
 async def run_runtime(args: argparse.Namespace) -> int:
     args.state_db = args.state_db or str(Path(args.root) / ".sam/state.db")
     provider, model, discovery = await discover_provider(args, bootstrap=False)
     discoveries = [discovery] if discovery is not None else []
-    ownership_store = None
-    ownership: dict[str, object] = {}
-    if args.application_instance_id:
-        from sam_ambient.core.storage import SQLiteSessionStore
-
-        ownership_store = SQLiteSessionStore(Path(args.state_db))
-        ownership = ownership_store.instance_resource_ownership(args.application_instance_id)
-        _restore_instance_resource_ownership(discovery, ownership)
+    # LM Studio aliases and server ports can be reused after a replacement.
+    # Legacy alias/port observations are not restored as cleanup authority.
     lifecycle_intent = LifecycleIntent.FAILURE
     configured = getattr(args, "_sam_settings", SamSettings())
     lifecycle_policy = CleanupPolicy(
@@ -699,8 +732,6 @@ async def run_runtime(args: argparse.Namespace) -> int:
                 )
 
     async def refresh(provider_id: str | None, requested_model: str | None):
-        from sam_ambient.runtime import ProviderRefresh
-
         refresh_args = copy.copy(args)
         if provider_id is not None:
             refresh_args.provider = provider_id
@@ -713,15 +744,6 @@ async def run_runtime(args: argparse.Namespace) -> int:
         refreshed_provider, refreshed_model, refreshed = await discover_provider(
             refresh_args, bootstrap=True, progress=progress
         )
-        _restore_instance_resource_ownership(refreshed, ownership)
-        if refreshed is not None and ownership_store is not None:
-            # Preserve newly proven loads and discard claims for models no longer
-            # observed as loaded. The random supervisor-lifetime id prevents a
-            # future independent Sam launch from inheriting this authority.
-            ownership.update(_instance_resource_ownership(refreshed))
-            ownership_store.remember_instance_resource_ownership(
-                args.application_instance_id, ownership
-            )
         catalog = tuple(refreshed.to_dict()["providers"]) if refreshed else ()
         reason = refreshed.reason if refreshed else "explicit configuration"
         if refreshed is not None and refreshed.selected is None:
@@ -732,18 +754,19 @@ async def run_runtime(args: argparse.Namespace) -> int:
             discoveries.append(refreshed)
         return ProviderRefresh(refreshed_provider, refreshed_model, reason, catalog)
 
-    async def unload(provider_id: str, model_id: str):
-        result = await _unload_selected_model(discoveries, provider_id, model_id)
-        if ownership_store is not None:
-            ownership["lm_studio_models"] = [
-                m for m in ownership.get("lm_studio_models", []) if m != model_id
-            ]
-            ownership_store.remember_instance_resource_ownership(
-                args.application_instance_id, ownership
-            )
-        return result
+    async def check_profile(profile: ConnectionProfile) -> ProviderRefresh:
+        return await _check_connection_profile(profile, discoveries[-1] if discoveries else None)
 
+    embedding = None
     try:
+        selected_embedding = configured.memory.embedding
+        if selected_embedding is not None and not getattr(args, "no_memory", False):
+            embedding = OllamaEmbeddingAdapter(
+                selected_embedding.endpoint,
+                selected_embedding.model,
+                selected_embedding.digest,
+                selected_embedding.dimensions,
+            )
         lifecycle_intent, effective_policy = await _serve_runtime(
             args,
             provider,
@@ -751,7 +774,8 @@ async def run_runtime(args: argparse.Namespace) -> int:
             discovery,
             refresh,
             runtime_observer=runtime_holder.append,
-            provider_unloader=unload,
+            profile_checker=check_profile,
+            memory_retrieval=HybridMemoryStrategy(embedding) if embedding is not None else None,
         )
         lifecycle_policy = CleanupPolicy(
             str(effective_policy["model_on_exit"]),
@@ -759,6 +783,12 @@ async def run_runtime(args: argparse.Namespace) -> int:
         )
         return 0
     finally:
+        if embedding is not None:
+            try:
+                async with asyncio.timeout(3):
+                    await embedding.aclose()
+            except Exception as error:
+                log.warning("Local embedding transport cleanup failed: %s", type(error).__name__)
         try:
             async with asyncio.timeout(18):
                 exit_policy = _exit_cleanup_policy(args, lifecycle_policy)
@@ -780,13 +810,11 @@ async def run_runtime(args: argparse.Namespace) -> int:
         except Exception as error:
             diagnostic("cleanup.failed", state="failed", error_class=type(error).__name__)
             log.warning("Provider cleanup failed without blocking shutdown: %s", error)
-        if (
-            lifecycle_intent is LifecycleIntent.QUIT
-            and ownership_store is not None
-            and args.application_instance_id
-        ):
-            ownership_store.forget_instance_resource_ownership(args.application_instance_id)
-        await provider.aclose()
+        # Once composed, the runtime retains provider cleanup ownership too.
+        if not runtime_holder:
+            await provider.aclose()
+        elif runtime_holder[0].cleanup_status.state.value != "completed":
+            raise _RuntimeCleanupUnresolved(runtime_holder[0])
 
 
 async def _serve_runtime(
@@ -796,7 +824,8 @@ async def _serve_runtime(
     discovery: Discovery | None,
     provider_refresher=None,
     runtime_observer=None,
-    provider_unloader=None,
+    profile_checker=None,
+    memory_retrieval: HybridMemoryStrategy | None = None,
 ) -> tuple[LifecycleIntent, dict[str, object]]:
     from sam_ambient.adapters.mcp import McpClient, McpError
 
@@ -831,20 +860,33 @@ async def _serve_runtime(
     voice = None
     stt_status = "disabled by --no-voice"
     if not args.no_voice:
-        stt = WhisperCppServerSTT(
-            base_url=args.stt_url, preferred_languages=args.preferred_languages
-        )
         try:
-            await stt.ensure_ready(Path(args.root))
-            stt_status = f"ready at {stt.base_url}"
-            voice = RuntimeVoiceAdapters(SoundDeviceCapture(), WebRtcVoiceActivityDetector(), stt)
-        except (SpeechRecognitionError, AudioDeviceError) as error:
-            stt_status = str(error)[:500]
-            await stt.aclose()
-            log.warning("Voice input unavailable: %s; text input remains available", error)
-        except BaseException:
-            await stt.aclose()
-            raise
+            stt = WhisperCppServerSTT(
+                base_url=args.stt_url, preferred_languages=args.preferred_languages
+            )
+        except ValueError:
+            stt_status = "Unavailable: check that the Whisper.cpp URL and port are valid and local"
+        else:
+            try:
+                await stt.ensure_ready(Path(args.root))
+                voice = RuntimeVoiceAdapters(
+                    SoundDeviceCapture(), WebRtcVoiceActivityDetector(), stt
+                )
+                stt_status = "Ready: Whisper.cpp health confirmed"
+            except (SpeechRecognitionError, AudioDeviceError) as error:
+                if isinstance(error, SpeechRecognitionUnavailable):
+                    detail = error.startup_status
+                elif isinstance(error, AudioDeviceError):
+                    detail = "microphone capture or voice activity initialization failed"
+                else:
+                    detail = "recognition service initialization failed"
+                stt_status = f"Unavailable: {detail}"
+                await stt.aclose()
+            except BaseException:
+                await stt.aclose()
+                raise
+        if voice is None:
+            log.warning("Speech input: %s; text input remains available", stt_status)
     log.info(
         "Microphone/STT: %s",
         stt_status + "; default audio device checked on capture" if voice else stt_status,
@@ -859,6 +901,7 @@ async def _serve_runtime(
         RuntimeConfig(
             workspace_root=Path(args.root),
             port=args.port,
+            owner_ui_port=args.owner_ui_port,
             model=model or args.model,
             provider_selection_reason=discovery.reason if discovery else "explicit configuration",
             model_unavailable_reason=discovery.reason
@@ -869,6 +912,8 @@ async def _serve_runtime(
             stt_status=stt_status,
             allow_cloud=args.allow_cloud,
             workspace_writable=args.allow_workspace_write,
+            console_git_status_preview=args.console_git_status_preview,
+            workspace_proposals=args.workspace_proposals,
             runtime_instance_id=args.runtime_instance_id,
             application_instance_id=args.application_instance_id,
             capability_epoch=args.capability_epoch,
@@ -886,8 +931,11 @@ async def _serve_runtime(
             else Path(args.memory_db)
             if args.memory_db
             else default_memory_path(),
+            memory_backup_dir=configured.memory.backup_directory,
             tts_voice=args.tts_voice,
             language=args.stt_language,
+            conversation=configured.conversation,
+            conversation_sources=configured.conversation_sources,
             visual_settings=asdict(configured.visual),
             audio_settings=asdict(configured.audio),
             lifecycle_settings=asdict(configured.lifecycle),
@@ -896,8 +944,9 @@ async def _serve_runtime(
         tts=tts,
         audio_output=output,
         provider_refresher=provider_refresher,
-        provider_unloader=provider_unloader,
+        profile_checker=profile_checker,
         owner_session=owner_session,
+        memory_retrieval=memory_retrieval,
     )
     mcp_clients: list[McpClient] = []
     if runtime_observer is not None:
@@ -1044,6 +1093,53 @@ async def _dispatch(args: argparse.Namespace) -> int:
     raise AssertionError(f"unhandled command: {args.command}")
 
 
+class _RuntimeCleanupUnresolved(RuntimeError):
+    def __init__(self, runtime: SamRuntime | SystemTextToSpeech):
+        super().__init__("runtime cleanup is unresolved")
+        self.runtime = runtime  # Retain the owner until the explicit process boundary.
+
+    @property
+    def outcome(self) -> ShutdownOutcome:
+        result = self.runtime.cleanup_status
+        if isinstance(result, CleanupOutcome):
+            return ShutdownOutcome(
+                result.operation_id,
+                result.state,
+                ("tts",) if not result.resources_released else (),
+                ("tts",) if result.state == CleanupState.FAILED else (),
+                result,
+            )
+        return result
+
+
+async def _dispatch_with_cleanup_boundary(args: argparse.Namespace) -> int:
+    try:
+        return await _dispatch(args)
+    except _RuntimeCleanupUnresolved as error:
+        outcome = error.outcome  # Recheck after external cleanup, including doctor TTS.
+        payload = {
+            "instance_id": getattr(args, "runtime_instance_id", ""),
+            "state": outcome.state.value,
+            "pending": len(outcome.pending_components),
+            "failures": len(outcome.failed_components),
+        }
+        try:
+            print("SAM_CLEANUP " + json.dumps(payload, separators=(",", ":")), flush=True)
+        except (OSError, ValueError):
+            pass  # A lost parent channel must not trigger unsafe runner teardown.
+        diagnostic("runtime.cleanup", **payload)
+        if outcome.requires_live_loop:
+            # asyncio.run would cancel every pending task, including the transport
+            # observer. This core-only last resort reports unresolved ownership,
+            # then exits abnormally; it never claims that children were reaped.
+            try:
+                sys.stderr.flush()
+            except (OSError, ValueError):
+                pass
+            os._exit(3)
+        return 0 if outcome.state.value == "completed" else 3
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     arguments = list(sys.argv[1:] if argv is None else argv)
@@ -1057,7 +1153,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(str(error))
     configure_logging(args)
     try:
-        return asyncio.run(_dispatch(args))
+        return asyncio.run(_dispatch_with_cleanup_boundary(args))
     except OperationCancelled:
         print("Cancelled.", file=sys.stderr)
         return 130

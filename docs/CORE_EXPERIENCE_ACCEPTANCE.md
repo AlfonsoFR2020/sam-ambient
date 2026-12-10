@@ -43,9 +43,9 @@ Earlier sections preserve historical evidence, not a second current task queue.
 **October 15 publication/continuity:** v0.2.5 is a verified source/Python pre-release
 at `dc64c5d180fb44cf7a29bf4d0d1ae2f853347709`. Windows/Ubuntu Quality, Package smoke
 and independent hosted Native package passed; only wheel/sdist/checksums are public.
-[HQ4 publication record](HANDOFF_SAM_HQ4.md#released-baseline-and-security-disposition)
+HQ4 publication record
 preserves exact evidence and limits. No new human visual/voice or clean-host installer
-acceptance follows. [Visual Core continuity](HANDOFF_CODEX_VISUAL_CORE.md) makes the
+acceptance follows. Visual Core continuity makes the
 current connected-skin gap and proposed next assignment explicit; ROADMAP owns order.
 
 ## Baseline before consolidation (2026-10-01)

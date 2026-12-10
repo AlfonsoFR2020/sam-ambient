@@ -17,9 +17,8 @@ authorized proportionate alpha acceptance of unreproduced voice/aesthetic limits
 [current candidate evidence](ALPHA_CANDIDATE_0.2.4.md) supersedes the hold below.
 Findings and unknown causes remain, rather than being rewritten as solved.
 
-Source: complete HQ attachment `Texto pegado.txt`, its diagnostics/event dump and
-the supplied Edge/Controls/history screenshot. No personal audio or full chat dump
-is checked in. October 8 headless correctness was not physical/perceptual acceptance.
+Source: the historical beta report, owner-window observations and diagnostic findings.
+The original observation material is retained separately. October 8 headless correctness was not physical/perceptual acceptance.
 No second beta is available now; no release approval is inferred.
 
 ## Stage 1 — conversation and delivery

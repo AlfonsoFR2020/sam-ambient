@@ -48,20 +48,17 @@ tools. [Architecture and trust boundaries](docs/ARCHITECTURE.md) explain the
 contracts; the [development lifecycle diagram](docs/diagrams/sam-conversation-lifecycle.svg)
 shows recognition, committed turns and separate speech delivery.*
 
+The diagrams explain shared trust boundaries. The [current state](docs/STATE.md) records which implementations and acceptance results apply to each version.
+
 ## Released, in development, and future
 
 | Line | What it means |
 | --- | --- |
 | **Released · v0.2.5** | The published Python/source alpha: living pigment and six swept film sheets, authenticated owner window, local-provider management, conversation/cancellation foundations, reviewed Memory, bounded Agency and diagnostics. Voice input is experimental; typed use is the safest starting point. |
-| **Development · v0.2.6+ on `dev`** | A connected parent skin, lifecycle expression, playback-boundary visual metering, conversation/recognition integrity repairs, opt-in [keyboard push-to-talk](docs/KEYBOARD_PTT.md) and [retained conversation controls](docs/CONVERSATION_SESSIONS.md). Deterministic tests and asset integration do not establish graphical, physical-audio or owner acceptance. |
+| **Release candidate · v0.3.0** | Source for an experimental Windows-first prerelease. It will ship source, a Python wheel and checksums after acceptance. See the [candidate notes](CHANGELOG.md#v030-experimental-candidate) and [setup and upgrade guidance](docs/GETTING_STARTED.md#v030-source-candidate). |
 | **Future** | Broader desktop agency, generative interfaces, expanded OS integration and controlled self-modification are roadmap ambitions, not completed product capabilities. |
 
-The owner's positive assessment of the evolving swirls concerns the released
-v0.2.5 renderer. The new connected skin still needs graphical and owner review.
-Natural bilingual recognition, acoustic interruption/echo conditions and
-real-session response latency also retain explicit acceptance limits. See the
-[current state](docs/STATE.md), [roadmap](docs/ROADMAP.md) and
-[known work](docs/BACKLOG.md).
+Natural bilingual recognition, interruption, echo and experimental visual quality retain separate acceptance gates. [Roadmap](docs/ROADMAP.md) · [Known work](docs/BACKLOG.md)
 
 ## Try the published alpha on Windows
 

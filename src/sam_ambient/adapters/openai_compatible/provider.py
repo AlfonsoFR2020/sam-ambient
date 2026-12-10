@@ -28,6 +28,13 @@ from sam_ambient.core.providers import (
     ProviderUnavailable,
     ToolSchema,
 )
+from sam_ambient.core.providers.connection_profiles import (
+    ProfileGeneration,
+    ProfileModelEvidence,
+    profile_endpoint,
+)
+from sam_ambient.core.providers.endpoints import is_local_provider_url
+from sam_ambient.core.providers.streams import closing_stream
 from sam_ambient.core.turns import CancellationToken
 
 
@@ -43,6 +50,7 @@ class OpenAICompatibleProvider(LLMProvider):
         timeout_s: float = 120.0,
         first_content_timeout_s: float | None = None,
         discovery_timeout_s: float = 10.0,
+        generation: ProfileGeneration | None = None,
     ) -> None:
         if not provider_id.strip():
             raise ValueError("provider_id must be non-blank")
@@ -59,6 +67,8 @@ class OpenAICompatibleProvider(LLMProvider):
         _ = parsed_url.port  # Reject malformed or out-of-range ports before making requests.
         if data_boundary is DataBoundary.CLOUD and parsed_url.scheme != "https":
             raise ValueError("cloud provider URLs must use HTTPS")
+        if data_boundary is DataBoundary.LOCAL and not is_local_provider_url(base_url):
+            raise ValueError("local provider URLs must use a loopback endpoint")
         if (
             timeout_s <= 0
             or discovery_timeout_s <= 0
@@ -69,10 +79,98 @@ class OpenAICompatibleProvider(LLMProvider):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.data_boundary = data_boundary
-        self._transport = transport or HttpxJsonTransport()
+        self._generation = generation or ProfileGeneration()
+        if self._generation.request_options(self.id) and not (
+            data_boundary is DataBoundary.LOCAL
+            and self.id == "lm-studio"
+            and not api_key
+            and self.base_url == profile_endpoint(self.id, self.base_url)
+        ):
+            raise ValueError("Generation overrides require a configured local LM Studio route")
+        self._profile_evidence: ProfileModelEvidence | None = None
+        self._transport = transport or HttpxJsonTransport(
+            trust_env=data_boundary is DataBoundary.CLOUD
+        )
         self._timeout_s = timeout_s
         self._first_content_timeout_s = first_content_timeout_s or timeout_s
         self._discovery_timeout_s = discovery_timeout_s
+
+    @property
+    def generation(self) -> ProfileGeneration:
+        return self._generation
+
+    @property
+    def profile_evidence(self) -> ProfileModelEvidence | None:
+        return self._profile_evidence
+
+    async def pin_profile_model(self, model: str, cancellation: CancellationToken) -> None:
+        if (
+            self.data_boundary is not DataBoundary.LOCAL
+            or self.api_key
+            or self.id not in {"lm-studio", "openai-compatible"}
+            or self.base_url != profile_endpoint(self.id, self.base_url)
+            or self._profile_evidence is not None
+        ):
+            raise ValueError("Use an unpinned, configured loopback adapter")
+        self._profile_evidence = await self._observe_profile_model(model, cancellation)
+
+    async def _observe_profile_model(
+        self, model: str, cancellation: CancellationToken
+    ) -> ProfileModelEvidence:
+        observed = await self.list_models(cancellation)
+        cancellation.raise_if_cancelled()
+        if sum(entry.id == model for entry in observed) != 1:
+            raise ProviderUnavailable("The local endpoint did not advertise one exact model alias")
+        if self.id != "lm-studio":
+            return ProfileModelEvidence(model=model)
+        body = await self._inventory_response(
+            self.base_url.removesuffix("/v1") + "/api/v1/models", cancellation
+        )
+        rows = body.get("models")
+        matches = []
+        if isinstance(rows, list):
+            for row in rows:
+                if (
+                    not isinstance(row, dict)
+                    or row.get("type") != "llm"
+                    or not isinstance(row.get("key"), str)
+                    or not row["key"].strip()
+                    or not isinstance(row.get("loaded_instances"), list)
+                ):
+                    continue
+                matches.extend(
+                    (row, instance)
+                    for instance in row["loaded_instances"]
+                    if isinstance(instance, dict) and instance.get("id") == model
+                )
+        cancellation.raise_if_cancelled()
+        if len(matches) != 1:
+            raise ProviderUnavailable(
+                "LM Studio did not confirm one loaded chat instance for this alias"
+            )
+        row, instance = matches[0]
+        config = instance.get("config")
+        capabilities = row.get("capabilities")
+        trained_for_tools = (
+            capabilities.get("trained_for_tool_use") if isinstance(capabilities, dict) else None
+        )
+
+        def positive_int(value: object) -> int | None:
+            return (
+                value
+                if isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 2**31 - 1
+                else None
+            )
+
+        return ProfileModelEvidence(
+            model=model,
+            model_key=row["key"],
+            loaded_context=positive_int(config.get("context_length"))
+            if isinstance(config, dict)
+            else None,
+            max_context=positive_int(row.get("max_context_length")),
+            trained_for_tools=trained_for_tools if type(trained_for_tools) is bool else None,
+        )
 
     async def health(self, cancellation: CancellationToken) -> ProviderHealth:
         try:
@@ -101,6 +199,26 @@ class OpenAICompatibleProvider(LLMProvider):
             )
         return result
 
+    async def validate_model(self, model: str, cancellation: CancellationToken) -> None:
+        if self._profile_evidence is not None:
+            if (
+                model != self._profile_evidence.model
+                or await self._observe_profile_model(model, cancellation) != self._profile_evidence
+            ):
+                raise ProviderUnavailable(
+                    "The active profile's observed model changed; activate it again"
+                )
+            return
+        if self.data_boundary is not DataBoundary.LOCAL or self.id != "openai-compatible":
+            await super().validate_model(model, cancellation)
+            return
+        observed = await self.list_models(cancellation)
+        cancellation.raise_if_cancelled()
+        if not any(entry.id == model for entry in observed):
+            raise ProviderUnavailable(
+                "The local endpoint does not advertise the requested alias. Check it, then Rescan."
+            )
+
     async def stream_chat(
         self,
         messages: Sequence[Message],
@@ -117,10 +235,13 @@ class OpenAICompatibleProvider(LLMProvider):
             "model": model,
             "messages": [message.to_wire() for message in messages],
             "stream": True,
-            "stream_options": {"include_usage": True},
         }
+        # Usage streaming is optional and is not advertised by every configured compatible route.
+        if self._profile_evidence is None:
+            body["stream_options"] = {"include_usage": True}
         if tools:
             body["tools"] = [tool.to_openai_wire() for tool in tools]
+        body.update(self.generation.request_options(self.id))
 
         saw_completion = False
         saw_usable_output = False
@@ -135,11 +256,13 @@ class OpenAICompatibleProvider(LLMProvider):
                 timeout_s=self._timeout_s,
                 cancellation=cancellation,
             )
-            async with asyncio.timeout(self._timeout_s):
+            async with asyncio.timeout(self._timeout_s), closing_stream(lines):
                 try:
                     async with asyncio.timeout(self._first_content_timeout_s) as content_deadline:
                         async for line in lines:
                             cancellation.raise_if_cancelled()
+                            if line.startswith("event:") and line[6:].strip() == "error":
+                                raise ProviderResponseError(f"{self.id} reported a stream error")
                             if line.startswith(":") or not line.startswith("data:"):
                                 continue
                             data = line[5:].strip()
@@ -147,6 +270,8 @@ class OpenAICompatibleProvider(LLMProvider):
                                 saw_completion = True
                                 break
                             chunk = self._decode_chunk(data)
+                            if chunk.get("error") is not None:
+                                raise ProviderResponseError(f"{self.id} reported a stream error")
                             raw_usage = chunk.get("usage")
                             if isinstance(raw_usage, dict):
                                 usage = raw_usage
@@ -185,7 +310,25 @@ class OpenAICompatibleProvider(LLMProvider):
                                                     ModelEventKind.TOOL_CALL,
                                                     payload=tool_call,
                                                 )
-                                if choice.get("finish_reason") is not None:
+                                reason = choice.get("finish_reason")
+                                if reason == "length":
+                                    raise ProviderResponseError(
+                                        f"{self.id} reached its response token limit"
+                                    )
+                                if isinstance(reason, str) and reason in {
+                                    "content_filter",
+                                    "error",
+                                    "cancelled",
+                                    "canceled",
+                                }:
+                                    raise ProviderResponseError(
+                                        f"{self.id} did not finish the response"
+                                    )
+                                if reason is not None:
+                                    if not isinstance(reason, str) or not reason.strip():
+                                        raise ProviderResponseError(
+                                            f"{self.id} returned an invalid finish reason"
+                                        )
                                     saw_completion = True
                 except TimeoutError as error:
                     raise ProviderTimeout(
@@ -200,6 +343,7 @@ class OpenAICompatibleProvider(LLMProvider):
         except HttpTransportError as error:
             raise ProviderUnavailable(f"{self.id} stream unavailable: {error}") from error
 
+        cancellation.raise_if_cancelled()
         if not saw_completion:
             raise ProviderResponseError(f"{self.id} stream ended before completion")
         if not saw_usable_output:
@@ -210,10 +354,15 @@ class OpenAICompatibleProvider(LLMProvider):
         yield ModelEvent(ModelEventKind.COMPLETED, payload=dict(usage))
 
     async def _models_response(self, cancellation: CancellationToken) -> dict[str, Any]:
+        return await self._inventory_response(f"{self.base_url}/models", cancellation)
+
+    async def _inventory_response(
+        self, endpoint: str, cancellation: CancellationToken
+    ) -> dict[str, Any]:
         try:
             return await self._transport.request_json(
                 "GET",
-                f"{self.base_url}/models",
+                endpoint,
                 body=None,
                 headers=self._headers(),
                 timeout_s=self._discovery_timeout_s,
@@ -238,6 +387,10 @@ class OpenAICompatibleProvider(LLMProvider):
         return {"Authorization": f"Bearer {self.api_key}"}
 
     def _raise_http_status(self, error: HttpStatusError) -> None:
+        if error.status == 503 and self.data_boundary is DataBoundary.LOCAL:
+            raise ProviderUnavailable(
+                f"{self.id} answered HTTP 503. Check provider readiness, then retry or Rescan."
+            ) from None
         if error.status >= 500 or error.status in {408, 429}:
             raise ProviderUnavailable(f"{self.id} unavailable: {error}") from error
         raise ProviderResponseError(f"{self.id} rejected request: {error}") from error

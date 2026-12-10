@@ -75,11 +75,11 @@ Comparative output/cost tables follow in the final evidence checkpoint.
 
 ## Final comparable outputs
 
-- [Form and membrane, front and rotated](evidence/visual-identity-I/form-comparison.png)
-- [Baseline/new material at 0, 8, 24 and 60 seconds](evidence/visual-identity-I/material-evolution.png)
-- [Quiet/speech emphasis, listening and adjacent frames](evidence/visual-identity-I/speech-and-continuity.png)
-- [Low/medium/high tiers](evidence/visual-identity-I/quality-tiers.png)
-- [Machine-readable measurements and source provenance](evidence/visual-identity-I/measurements.json)
+- Form and membrane, front and rotated
+- Baseline/new material at 0, 8, 24 and 60 seconds
+- Quiet/speech emphasis, listening and adjacent frames
+- Low/medium/high tiers
+- Machine-readable measurements and source provenance
 
 Each contact-sheet cell uses the same 500 × 500 crop of the original 720 × 720
 frame, resampled to 400 × 400 and composited onto #090b12. No exposure or camera

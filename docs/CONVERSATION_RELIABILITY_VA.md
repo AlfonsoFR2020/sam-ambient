@@ -202,7 +202,7 @@ resolves this checkout's `src`. The private OwnerWindow resolves its sibling
 `static` directory. Neither launcher nor private asset/authentication serving was
 changed or launched. Generated files come only from the canonical build.
 
-[File-only asset proof](evidence/conversation-reliability-va/frontend-assets.json)
+File-only asset proof
 records compiled source commit `4e1de183b39375050e8a5845113a1c85abbdfb90`,
 `sourceDirtyAtBuild=false`, and 65-input normalized source SHA-256
 `cb2e5b17395a571d4214fa3ec8326acf638afafa3c29154aa7266157c17d4542`.

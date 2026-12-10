@@ -34,7 +34,11 @@ export interface ProtocolEvent {
 export const CONTROL_COMMAND_TYPES = [
   "control.microphone.set",
   "control.voice_input_mode.set",
+  "control.interruption_policy.set",
   "control.push_to_talk",
+  "control.conversation.history.read",
+  "control.conversation.preferences.read",
+  "control.conversation.preferences.set",
   "control.conversation.select",
   "control.conversation.launch_policy.set",
   "control.tts_output.set",
@@ -46,7 +50,9 @@ export const CONTROL_COMMAND_TYPES = [
   "control.capabilities.revoke_all",
   "control.capability.execute",
   "control.capability.cancel",
+  "control.capability.review",
   "control.providers.rescan",
+  "control.connection_profiles",
   "control.model.select",
   "control.model.unload",
   "control.visual_settings.set",
@@ -112,23 +118,29 @@ export interface UpdateActivity {
 }
 
 export interface TranscriptEntry {
+  workspaceContextExcluded?: boolean;
+  memorySupplied?: { count: number; currentIds: string[] };
+  commandId?: string;
   id: string;
   role: "user" | "assistant";
   text: string;
   interrupted: boolean;
+  deliveryStatus?: "stopped" | "failed" | "uncertain";
   monotonicMs: number;
   turnId?: string;
   generationId?: string;
   recovered?: boolean;
+  uncommitted?: boolean;
   truncated?: boolean;
 }
 
 export interface ConversationState {
+  historyReadable?: boolean;
   runtimeId: string;
   revision: number;
   persistent: boolean;
   launchPolicy: "resume" | "new";
-  retained: readonly { id: string; messageCount: number }[];
+  retained: readonly { id: string; messageCount: number; updatedAtMs?: number }[];
   incompleteTurns: number;
   historyLimited: boolean;
 }
@@ -188,6 +200,16 @@ export interface VoiceInputStatus {
   reason?: string;
 }
 
+export interface HistoryRead {
+  requestId: string;
+  targetSessionId: string;
+  runtimeId: string;
+  revision: number;
+  status: "pending" | "loaded" | "failed" | "stale";
+  trail: readonly (string | null)[];
+  position: number;
+  page?: { entries: readonly TranscriptEntry[]; nextCursor: string | null; hasMore: boolean };
+}
 export interface UiState {
   samVersion?: string;
   samName?: string;
@@ -217,8 +239,17 @@ export interface UiState {
   playbackHealth?: { status: "healthy" | "degraded"; reason?: string; retrying: boolean };
   ttsBackend?: string;
   ttsSelection?: string;
+  speechLanguage?: { requested: string; detected?: string };
   cloudAllowed?: boolean;
   connection: ConnectionState;
+  recentLifecycle?: ReadonlyArray<{
+    type: string;
+    at: number;
+    turn?: string;
+    generation?: string;
+    command?: string;
+    outcome?: string;
+  }>;
   conversationalState: ConversationalState;
   priorConversationalState: ConversationalState;
   metrics: VoiceMetrics;
@@ -226,6 +257,7 @@ export interface UiState {
   transcript: readonly TranscriptEntry[];
   sessionId?: string;
   conversation?: ConversationState;
+  historyRead?: HistoryRead;
   conversationSnapshotMs?: number;
   turnId?: string;
   generationId?: string;
@@ -238,10 +270,13 @@ export interface UiState {
   lastMonotonicByType: Readonly<Record<string, number>>;
   droppedVisualizationEvents: number;
   microphoneEnabled: boolean;
+  interruptionPolicy?: "standard" | "explicit_only";
   voiceInput?: VoiceInputStatus;
   ttsOutputEnabled: boolean;
   capabilityAuthorityActive: boolean;
   capabilityAuthorityEpoch: number;
+  consoleGitStatusPreview?: boolean;
+  workspaceProposal?: import("../agency/state").WorkspaceModelProposal;
   capabilityAuthorityReason?: string;
   pendingCommandIds: readonly string[];
   latestToolActivity: ToolActivity | null;
