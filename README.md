@@ -2,10 +2,24 @@
   <img src="sam-logo.png" alt="Sam" width="520">
 </p>
 
-Sam **0.2.5 experimental source/Python alpha** uses the
-[GitHub pre-release](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.2.5)
-wheel, source archive and checksums. See [scope and limitations](docs/RELEASE_NOTES_0.2.5.md). No Windows
-installer is available; unsigned native development artifacts are not distributed.
+**Latest published prerelease: [Sam v0.3.0](https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0).**
+This Windows-first experimental release includes a Python wheel, source archive
+and SHA-256 checksums. Download the wheel and verify it against the checksum file.
+Use Python 3.12+ and installed Edge or Chrome. In PowerShell, from the download directory:
+
+```powershell
+py -3.12 -m venv .sam-venv
+& ".\.sam-venv\Scripts\python.exe" -m pip install ".\sam_ambient-0.3.0-py3-none-any.whl"
+& ".\.sam-venv\Scripts\sam-ambient.exe" --no-voice --no-tts
+```
+
+Typed replies require a healthy installed local provider and a loaded chat model.
+Before opening an existing Memory database, prepare a verified backup and rollback
+copy. No native installer is offered.
+
+The `main` branch retains the older v0.2.5 source baseline. For v0.3.0 source,
+use the release archive or the [v0.3.0 tag](https://github.com/AlfonsoFR2020/sam-ambient/tree/v0.3.0).
+See the [current setup and upgrade guide](https://github.com/AlfonsoFR2020/sam-ambient/blob/dev/docs/GETTING_STARTED.md).
 
 # Sam
 
