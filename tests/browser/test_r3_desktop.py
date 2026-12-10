@@ -8,7 +8,7 @@ from sam_ambient.core.protocol import ProtocolEvent
 from sam_ambient.core.voice import AudioFormat, AudioFrame
 from sam_ambient.runtime import ProviderRefresh, RuntimeVoiceAdapters
 from tests.fixtures.r3_desktop import capture, controls, desktop, evidence_root, save_json
-from tests.integration.test_core_experience import Capture, Stt, Vad
+from tests.integration.test_core_experience import Capture, Speech, Stt, Vad
 from tests.integration.test_incremental_delivery import Output, Tts
 from tests.unit.test_cli import FakeProvider
 
@@ -116,7 +116,7 @@ def test_r3_all_controls_use_real_authenticated_commands(tmp_path):
                 "control.tts_output.set",
             )
 
-            for tab in ["Conversation", "Appearance", "Device", "System", "Diagnostics"]:
+            for tab in ["Conversation", "Appearance", "System"]:
                 panel = await controls(page, tab)
                 inventory[tab] = await panel.aria_snapshot()
                 await capture(page, target / f"controls-{tab.lower()}.png")
@@ -139,7 +139,6 @@ def test_r3_all_controls_use_real_authenticated_commands(tmp_path):
                         panel.get_by_label("Reduced motion").select_option("off"),
                         "control.visual_settings.set",
                     )
-                if tab == "Device":
                     await admitted(
                         panel.get_by_label("Performance profile").select_option("desktop"),
                         "control.visual_settings.set",
@@ -150,12 +149,12 @@ def test_r3_all_controls_use_real_authenticated_commands(tmp_path):
                             "control.visual_settings.set",
                         )
                 if tab == "System":
-                    await admitted(
-                        panel.get_by_label("Model when Sam quits").select_option(
-                            "unload_if_sam_loaded"
-                        ),
-                        "control.lifecycle_settings.set",
-                    )
+                    await expect(
+                        panel.get_by_label("Model when Sam quits").locator(
+                            'option[value="unload_if_sam_loaded"]'
+                        )
+                    ).to_be_disabled()
+                    await expect(panel.get_by_label("Model when Sam quits")).to_have_value("keep")
                     await admitted(
                         panel.get_by_label("Local AI service when Sam quits").select_option(
                             "stop_if_sam_started"
@@ -169,7 +168,6 @@ def test_r3_all_controls_use_real_authenticated_commands(tmp_path):
                     await page.get_by_role("button", name="Cancel", exact=True).click()
                     await panel.get_by_role("button", name="Quit Sam", exact=True).click()
                     await page.get_by_role("button", name="Cancel", exact=True).click()
-                if tab == "Diagnostics":
                     await panel.get_by_role(
                         "button", name="Open status & diagnostics", exact=True
                     ).click()
@@ -227,6 +225,7 @@ def test_r3_text_only_sessions_and_old_session_draft_fence(tmp_path):
             await expect(page.get_by_text("Hello Sam", exact=True)).to_be_visible()
             await expect(text).to_have_value("")
             previous = runtime.session_id
+            panel = await controls(page, "Conversation")
             await panel.get_by_role("button", name="New conversation", exact=True).click()
             await trace.wait(
                 lambda row: (
@@ -320,7 +319,7 @@ def test_r3_fake_speech_stop_preserves_committed_text_and_fences_late_meter(tmp_
         try:
             async with (
                 asyncio.timeout(35),
-                desktop(tmp_path, tts=Tts(), output=sink) as (runtime, window, _trace, errors),
+                desktop(tmp_path, tts=Speech(), output=sink) as (runtime, window, _trace, errors),
             ):
                 events = []
                 runtime.events.add_observer(events.append)
@@ -487,6 +486,10 @@ def test_r3_real_startup_selection_and_ready_model_change(tmp_path):
                 panel.get_by_role("button", name="Rescan providers/models")
             ).to_be_enabled()
             await panel.get_by_role("button", name="Rescan providers/models").click()
+            await expect(
+                panel.get_by_role("button", name="Choose model", exact=True)
+            ).to_be_enabled()
+            await panel.get_by_role("button", name="Choose model", exact=True).click()
             await expect(page.get_by_label("Conversational model", exact=True)).to_be_visible()
             await page.get_by_label("Conversational model", exact=True).select_option(
                 "lm-studio\talpha"

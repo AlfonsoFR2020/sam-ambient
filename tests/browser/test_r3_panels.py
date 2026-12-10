@@ -52,7 +52,7 @@ def test_r3_console_cancel_concurrency_and_unknown_reconnect(tmp_path):
                     deadline_s=5,
                 )
                 release.set()
-                await expect(panel.locator("article").first).to_contain_text("Cancelled")
+                await expect(panel.locator("article").filter(has_text="Cancelled")).to_have_count(1)
                 await capture(page, target / "console-cancel-and-inert.png")
                 entered.clear()
                 release.clear()
@@ -100,19 +100,20 @@ def test_r3_memory_pending_review_revision_and_revocation(tmp_path):
                 panel = page.get_by_role("region", name="Sam Memory", exact=True)
                 await asyncio.wait_for(entered.wait(), 3)
                 await expect(
-                    panel.get_by_text("No memories on this page.", exact=True)
+                    panel.get_by_text("No saved memories in this view.", exact=True)
                 ).to_have_count(0)
                 await expect(panel.locator("output")).to_contain_text("awaiting result")
                 await capture(page, target / "memory-pending.png")
                 release.set()
                 await expect(
-                    panel.get_by_text("No memories on this page.", exact=True)
+                    panel.get_by_text("No saved memories in this view.", exact=True)
                 ).to_be_visible()
+                await panel.get_by_text("Add a memory", exact=True).click()
                 await panel.get_by_label("New memory").fill(
                     "<img onerror=window.R3_PWNED=true> Synthetic preference"
                 )
                 assert not runtime.memory.list(runtime.memory.owner_id)
-                await panel.get_by_role("button", name="Remember explicitly", exact=True).click()
+                await panel.get_by_role("button", name="Save memory", exact=True).click()
                 await expect(panel.locator("article")).to_contain_text("reviewed")
                 assert not await page.evaluate("'R3_PWNED' in window")
                 row = runtime.memory.list(runtime.memory.owner_id)[0]
@@ -132,7 +133,7 @@ def test_r3_memory_pending_review_revision_and_revocation(tmp_path):
                     panel.locator("output").filter(has_text=re.compile("changed|refresh", re.I))
                 ).to_be_visible()
                 await capture(page, target / "memory-revision-conflict.png")
-                await panel.get_by_role("button", name="Cancel edit", exact=True).click()
+                await panel.get_by_role("button", name="Close entry", exact=True).click()
                 proposed = await asyncio.to_thread(
                     runtime.memory.create,
                     runtime.memory.owner_id,
@@ -142,10 +143,13 @@ def test_r3_memory_pending_review_revision_and_revocation(tmp_path):
                     source_kind="model",
                     source_ref="r3-proposal",
                 )
-                await panel.get_by_role("button", name="Search / refresh", exact=True).click()
+                await panel.get_by_role("button", name="Proposals to review", exact=True).click()
                 proposal = panel.locator("article").filter(has_text="Proposed synthetic fact")
                 await expect(proposal).to_contain_text("proposed")
-                await proposal.get_by_role("button", name="Approve claim", exact=True).click()
+                await proposal.get_by_role("button", name="Review proposal", exact=True).click()
+                await panel.get_by_role("button", name="Approve as written", exact=True).click()
+                await expect(proposal).to_have_count(0)
+                await panel.get_by_role("button", name="Saved memories", exact=True).click()
                 await expect(proposal).to_contain_text("reviewed")
                 assert runtime.memory.get(runtime.memory.owner_id, proposed.id).review == "reviewed"
                 await capture(page, target / "memory-reviewed.png")

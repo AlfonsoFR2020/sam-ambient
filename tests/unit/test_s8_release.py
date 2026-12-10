@@ -115,6 +115,8 @@ def test_beta_preflight_is_read_only_and_reports_unrun_gates(tmp_path, monkeypat
         lambda *a, **kw: "" if "status" in a[0] else "a" * 40,
     )
     monkeypatch.setattr(beta_preflight.importlib.metadata, "version", lambda name: "synthetic")
+    for key in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "SAM_ROOT"):
+        monkeypatch.setenv(key, str(tmp_path.parent / f"synthetic-live-{key}"))
     config = tmp_path / "config/sam.example.toml"
     config.parent.mkdir()
     config.write_bytes((ROOT / "config/sam.example.toml").read_bytes())

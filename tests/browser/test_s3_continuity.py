@@ -25,6 +25,7 @@ def test_s3_retained_history_pages_and_reconnect_keep_mounted_draft(tmp_path):
             for index in range(26):
                 runtime.submit_user_message(f"Synthetic retained request {index}")
                 await asyncio.wait_for(runtime._active_done.wait(), 2)
+            panel = await controls(page, "Conversation")
             await panel.get_by_role("button", name="Inspect current history", exact=True).click()
             history = page.get_by_role("region", name="Conversation history", exact=True)
             await expect(history).to_be_focused()
@@ -121,6 +122,10 @@ def test_s3_compact_status_history_and_controls_have_separate_readable_lanes(tmp
         target = evidence_root(tmp_path)
         async with asyncio.timeout(40), desktop(tmp_path) as (_, window, _, errors):
             page = window._page
+            request = page.get_by_role("textbox", name="Text request", exact=True)
+            await request.fill("Synthetic transcript for compact layout")
+            await request.press("Enter")
+            await expect(page.get_by_text("Hello Sam", exact=True)).to_be_visible()
             cdp = await window._context.new_cdp_session(page)
             for width, height in [(360, 800), (390, 844), (360, 500), (760, 500)]:
                 await cdp.send(

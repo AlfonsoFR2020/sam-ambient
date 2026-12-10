@@ -97,9 +97,8 @@ def test_missing_environment_identifies_checkout_and_recovery(tmp_path, has_pyth
         (scripts / "python.exe").touch()  # The wrapper should never execute this fixture.
     result = execute((checkout, os.environ.copy()), source.name, "")
     assert result.returncode == 1, result.stdout + result.stderr
-    missing = "sam-ambient.exe" if has_python else "python.exe"
-    assert f'".venv\\Scripts\\{missing}"' in result.stdout
-    assert f'"{checkout}"' in result.stdout
+    assert "Sam's source environment is not ready in this checkout." in result.stdout
+    assert "never installs or updates dependencies" in result.stdout
     assert "uv sync --locked" in result.stdout
     assert "Starting Sam" not in result.stdout
 

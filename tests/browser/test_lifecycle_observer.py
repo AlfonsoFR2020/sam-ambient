@@ -43,6 +43,7 @@ def test_observer_preserves_handshake_correlates_controls_and_avoids_encoding_lo
             provider_refresher=reload,
         )
         window = ObservedWindow(tmp_path, owner, observer=observer)
+        window.headless = False
         try:
             await runtime.start()
             assert await window.open("http://127.0.0.1:8766")

@@ -25,7 +25,7 @@ def test_r3_control_help_is_not_clipped_by_the_scrolling_panel(tmp_path):
             await expect(popup).to_be_in_viewport(ratio=0.99)
             await panel.get_by_role("button", name="Unload active model", exact=True).hover()
             unavailable = page.get_by_role("tooltip").filter(
-                has_text="Explicit unload is supported"
+                has_text="Sam cannot verify ownership of this loaded model"
             )
             await expect(unavailable).to_be_visible()
 
