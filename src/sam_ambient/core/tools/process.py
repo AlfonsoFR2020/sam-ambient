@@ -31,6 +31,7 @@ class ProcessOutcome:
     stderr_truncated: bool
     duration_ms: int
     timed_out: bool
+    cleanup_incomplete: bool = False
 
 
 class ProcessAdapter(Protocol):
@@ -127,6 +128,7 @@ class ProcessRunTool:
                 "stderr_truncated": outcome.stderr_truncated,
                 "duration_ms": outcome.duration_ms,
                 "timed_out": outcome.timed_out,
+                "cleanup_incomplete": outcome.cleanup_incomplete,
             },
             truncated=outcome.stdout_truncated or outcome.stderr_truncated,
         )

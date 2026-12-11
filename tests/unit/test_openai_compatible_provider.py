@@ -11,15 +11,20 @@ from sam_ambient.core.providers import (
     Message,
     MessageRole,
     ModelEventKind,
+    ProviderRegistry,
     ProviderResponseError,
+    ProviderRouter,
     ProviderTimeout,
+    ProviderUnavailable,
+    RoutingPolicy,
 )
 from sam_ambient.core.turns import CancellationToken
 
 
 class FakeTransport:
-    def __init__(self) -> None:
+    def __init__(self, *, finish_reason: str = "stop") -> None:
         self.headers: list[Mapping[str, str]] = []
+        self.finish_reason = finish_reason
 
     async def request_json(
         self,
@@ -50,9 +55,59 @@ class FakeTransport:
         self.headers.append(headers)
         cancellation.raise_if_cancelled()
         yield f"data: {json.dumps({'choices': [{'delta': {'content': 'Hi'}}]})}"
-        yield f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': 'stop'}]})}"
+        terminal = {"choices": [{"delta": {}, "finish_reason": self.finish_reason}]}
+        yield f"data: {json.dumps(terminal)}"
         yield f"data: {json.dumps({'choices': [], 'usage': {'total_tokens': 3}})}"
         yield "data: [DONE]"
+
+
+def test_token_limit_does_not_complete_a_partial_reply() -> None:
+    async def scenario() -> None:
+        provider = OpenAICompatibleProvider(
+            provider_id="compatible",
+            base_url="https://example.invalid/v1",
+            transport=FakeTransport(finish_reason="length"),
+        )
+        events = []
+        with pytest.raises(ProviderResponseError, match="response token limit"):
+            async for event in provider.stream_chat(
+                [Message(MessageRole.USER, "fixture turn")],
+                (),
+                model="compatible-model",
+                cancellation=CancellationToken(),
+            ):
+                events.append(event.kind)
+        assert events == [ModelEventKind.TEXT_DELTA]
+
+    asyncio.run(scenario())
+
+
+def test_pinned_local_compatible_route_refuses_a_stale_alias_before_generation():
+    async def scenario():
+        transport = FakeTransport()
+        provider = OpenAICompatibleProvider(
+            provider_id="openai-compatible",
+            base_url="http://127.0.0.1:18884/v1",
+            data_boundary=DataBoundary.LOCAL,
+            transport=transport,
+        )
+        registry = ProviderRegistry()
+        registry.register(provider)
+        with pytest.raises(ProviderUnavailable, match="requested alias"):
+            _ = [
+                event
+                async for event in ProviderRouter(registry).stream_chat(
+                    [Message(MessageRole.USER, "hello")],
+                    (),
+                    model="missing",
+                    cancellation=CancellationToken(),
+                    policy=RoutingPolicy.EXPLICIT,
+                    explicit_provider=provider.id,
+                )
+            ]
+        assert len(transport.headers) == 1  # Inventory only. No POST or alternate route.
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.parametrize(
@@ -61,6 +116,7 @@ class FakeTransport:
         ("http://api.example.invalid/v1", DataBoundary.CLOUD),
         ("https://user:secret@api.example.invalid/v1", DataBoundary.CLOUD),
         ("https://api.example.invalid/v1?key=secret", DataBoundary.CLOUD),
+        ("https://api.example.invalid/v1", DataBoundary.LOCAL),
     ],
 )
 def test_compatible_provider_rejects_insecure_credential_routes(

@@ -11,9 +11,12 @@ from sam_ambient.core.providers.models import (
     LLMProvider,
     Message,
     ModelEvent,
+    ModelEventKind,
+    ProviderResponseError,
     ProviderUnavailable,
     ToolSchema,
 )
+from sam_ambient.core.providers.streams import closing_stream
 from sam_ambient.core.turns import CancellationToken
 
 
@@ -122,23 +125,43 @@ class ProviderRouter:
         failures: list[str] = []
         for provider in candidates:
             cancellation.raise_if_cancelled()
-            health = await provider.health(cancellation)
-            if not health.available:
+            health = None
+            if policy is RoutingPolicy.EXPLICIT:
+                await provider.validate_model(model, cancellation)
+            else:
+                health = await provider.health(cancellation)
+            # A provider may return after ignoring cancellation during preflight.
+            # Never turn that late observation into a new inference request.
+            cancellation.raise_if_cancelled()
+            if health is not None and not health.available:
                 failures.append(f"{provider.id}: {health.detail}")
                 continue
             output_started = False
             try:
-                async for event in provider.stream_chat(
+                stream = provider.stream_chat(
                     messages,
                     tools,
                     model=model,
                     cancellation=cancellation,
-                ):
-                    output_started = True
-                    yield event
+                )
+                completion = None
+                async with closing_stream(stream):
+                    async for event in stream:
+                        cancellation.raise_if_cancelled()
+                        if event.kind is ModelEventKind.COMPLETED:
+                            completion = event
+                            break
+                        output_started = True
+                        yield event
+                cancellation.raise_if_cancelled()
+                if completion is None:
+                    raise ProviderResponseError(
+                        f"{provider.id} stream ended without a completion marker"
+                    )
+                yield completion
                 return
             except ProviderUnavailable as error:
-                if output_started:
+                if policy is RoutingPolicy.EXPLICIT or output_started:
                     raise
                 failures.append(f"{provider.id}: {error}")
 

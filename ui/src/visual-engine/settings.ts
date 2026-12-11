@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LIVING_PREVIEW_TUNING,
   DEFAULT_VISUAL_ENGINE_SETTINGS,
   type DeviceProfile,
   type ReducedMotionPreference,
@@ -42,7 +43,35 @@ export function resolveVisualEngineSettings(
 ): VisualEngineSettings {
   if (value.enabled !== undefined && typeof value.enabled !== "boolean")
     throw new TypeError("visual.enabled must be a boolean");
+  if (value.strongSurfaceFlow !== undefined && typeof value.strongSurfaceFlow !== "boolean")
+    throw new TypeError("visual.strongSurfaceFlow must be a boolean");
+  if (value.strongerParticles !== undefined && typeof value.strongerParticles !== "boolean")
+    throw new TypeError("visual.strongerParticles must be a boolean");
+  const preview = value.previewTuning;
   return Object.freeze({
+    ...(value.strongSurfaceFlow !== undefined && { strongSurfaceFlow: value.strongSurfaceFlow }),
+    ...(value.strongerParticles !== undefined && { strongerParticles: value.strongerParticles }),
+    ...(preview && {
+      previewTuning: Object.freeze({
+        lift: bounded("preview lift", preview.lift, DEFAULT_LIVING_PREVIEW_TUNING.lift),
+        translucency: bounded(
+          "preview translucency",
+          preview.translucency,
+          DEFAULT_LIVING_PREVIEW_TUNING.translucency,
+        ),
+        bulges: bounded("preview bulges", preview.bulges, DEFAULT_LIVING_PREVIEW_TUNING.bulges),
+        diffusion: bounded(
+          "preview diffusion",
+          preview.diffusion,
+          DEFAULT_LIVING_PREVIEW_TUNING.diffusion,
+        ),
+        atmosphere: bounded(
+          "preview atmosphere",
+          preview.atmosphere,
+          DEFAULT_LIVING_PREVIEW_TUNING.atmosphere,
+        ),
+      }),
+    }),
     enabled: value.enabled ?? DEFAULT_VISUAL_ENGINE_SETTINGS.enabled,
     renderer: choice(
       "visual.renderer",

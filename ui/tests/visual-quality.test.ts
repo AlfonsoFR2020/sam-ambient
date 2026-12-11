@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createParticleGeometry,
-  createPeelDescriptors,
-  createPeelGeometry,
   createSphereGeometry,
-  PEEL_VERTEX_STRIDE,
   particleParameters,
 } from "../src/visual-engine/geometry";
 import {
@@ -20,6 +17,8 @@ import {
   resolveRenderBudget,
 } from "../src/visual-engine/quality";
 import { resolveVisualEngineSettings } from "../src/visual-engine/settings";
+import { createSkinOpenings, SKIN_VERTEX_STRIDE } from "../src/visual-engine/skin-domain";
+import { createSkinGeometry } from "../src/visual-engine/skin-geometry";
 import { HALO_OPACITY_SCALE, haloOpacity } from "../src/visual-engine/tuning";
 
 describe("visual quality and geometry", () => {
@@ -54,7 +53,8 @@ describe("visual quality and geometry", () => {
     expect(budget).toMatchObject({
       fineOctaves: 0,
       peels: 6,
-      peelSamples: 16,
+      skinSegments: 6,
+      skinRows: 4,
       particles: 12,
       lights: 1,
       idleFps: 24,
@@ -67,27 +67,27 @@ describe("visual quality and geometry", () => {
     expect(RENDER_BUDGETS.high.membraneDepthPass).toBe(true);
     expect(RENDER_BUDGETS.medium.membraneDepthPass).toBe(false);
     expect(RENDER_BUDGETS.low.membraneDepthPass).toBe(false);
-    expect(RENDER_BUDGETS.high.particles).toBe(64);
+    expect(RENDER_BUDGETS.high.particles).toBe(88);
   });
 
-  it("uses identical deterministic broad sheets with bounded tier sampling", () => {
-    const reference = createPeelDescriptors(RENDER_BUDGETS.high.peels);
+  it("uses one deterministic connected domain with bounded tier sampling", () => {
+    const reference = createSkinOpenings();
     for (const budget of Object.values(RENDER_BUDGETS)) {
-      expect(createPeelDescriptors(budget.peels)).toEqual(reference);
-      const geometry = createPeelGeometry(budget);
+      expect(createSkinOpenings()).toEqual(reference);
+      const geometry = createSkinGeometry(budget);
       expect(geometry.vertices.length).toBe(
-        budget.peels * (budget.peelSamples + 1) * (budget.peelRows + 1) * PEEL_VERTEX_STRIDE,
+        (24 * budget.skinSegments * budget.skinRows - 1) * SKIN_VERTEX_STRIDE,
       );
-      expect(geometry.indices.length).toBe(budget.peels * budget.peelSamples * budget.peelRows * 6);
+      expect(geometry.indices.length).toBe(12 * budget.skinSegments * (12 * budget.skinRows - 3));
       expect(Array.from(geometry.vertices).every(Number.isFinite)).toBe(true);
       expect(Math.max(...geometry.indices)).toBeLessThan(
-        geometry.vertices.length / PEEL_VERTEX_STRIDE,
+        geometry.vertices.length / SKIN_VERTEX_STRIDE,
       );
-      expect(createPeelGeometry(budget).vertices).toEqual(geometry.vertices);
+      expect(createSkinGeometry(budget).vertices).toEqual(geometry.vertices);
     }
     const count = (budget: typeof RENDER_BUDGETS.high) =>
       createSphereGeometry(budget.sphereLongitude, budget.sphereLatitude).vertices.length / 6 +
-      createPeelGeometry(budget).vertices.length / PEEL_VERTEX_STRIDE;
+      createSkinGeometry(budget).vertices.length / SKIN_VERTEX_STRIDE;
     expect(count(RENDER_BUDGETS.low)).toBeLessThan(count(RENDER_BUDGETS.medium) * 0.3);
     expect(count(RENDER_BUDGETS.medium)).toBeLessThan(count(RENDER_BUDGETS.high) * 0.65);
     expect(count(RENDER_BUDGETS.high)).toBeLessThanOrEqual(20_000);
@@ -97,6 +97,35 @@ describe("visual quality and geometry", () => {
     expect(HALO_OPACITY_SCALE).toBeLessThanOrEqual(0.08);
     expect(haloOpacity(0, 1)).toBeCloseTo(0.04);
     expect(haloOpacity(1, 1)).toBeCloseTo(HALO_OPACITY_SCALE);
+  });
+
+  it("accounts actual connected-skin arrays and preserves draw/particle envelopes", () => {
+    const expected = {
+      low: [1136, 2040, 32988],
+      medium: [5004, 9504, 150252],
+      high: [17600, 34272, 520268],
+    };
+    for (const budget of Object.values(RENDER_BUDGETS)) {
+      const body = createSphereGeometry(budget.sphereLongitude, budget.sphereLatitude),
+        skin = createSkinGeometry(budget);
+      const particles = createParticleGeometry(budget.particles);
+      const bytes =
+        body.vertices.byteLength +
+        body.indices.byteLength +
+        skin.vertices.byteLength +
+        skin.indices.byteLength +
+        particles.vertices.byteLength;
+      expect([
+        body.vertices.length / 6 + skin.vertices.length / 3,
+        (body.indices.length + skin.indices.length) / 3,
+        bytes,
+      ]).toEqual(expected[budget.quality]);
+      expect(bytes + 44 + (budget.quality === "high" ? 448 : 224)).toBeLessThan(1.5 * 1024 * 1024);
+      expect(skin.ranges).toHaveLength(6);
+      expect(3 + skin.ranges.length + Number(budget.membraneDepthPass)).toBe(
+        budget.quality === "high" ? 10 : 9,
+      );
+    }
   });
 
   it("creates bounded deterministic sparse particle parameters", () => {

@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "split": "development",
+  "scenarios": [
+    {
+      "id": "meeting-phrase",
+      "records": [
+        {"key": "calendar", "content": "Meeting schedule: Thursdays at noon."},
+        {"key": "train", "content": "El horario del tren cambia en agosto."}
+      ],
+      "queries": [
+        {"id": "spanish", "text": "¿Cuál es el horario de las reuniones?", "relevant": ["calendar"]},
+        {"id": "english", "text": "What is the meeting schedule?", "relevant": ["calendar"]}
+      ]
+    },
+    {
+      "id": "bike-anchor",
+      "records": [
+        {"key": "bike", "content": "La bici Bronce usa patas de aparcamiento plegables."},
+        {"key": "other-bike", "content": "La bici Alba usa ruedas de repuesto."},
+        {"key": "metal", "content": "Bronce es el nombre de una muestra de pintura."}
+      ],
+      "queries": [
+        {"id": "mixed", "text": "Bronce bicycle", "relevant": ["bike"]},
+        {"id": "no-anchor", "text": "bicycle", "relevant": []},
+        {"id": "wrong-anchor", "text": "Ónix bicycle", "relevant": []}
+      ]
+    },
+    {
+      "id": "travel-anchor",
+      "records": [
+        {"key": "maleta", "content": "For Monaco the red suitcase is under the stairs."},
+        {"key": "journey", "content": "El viaje de Niebla empieza los sábados."},
+        {"key": "other", "content": "For Lagos the black suitcase is next to the desk."}
+      ],
+      "queries": [
+        {"id": "maleta", "text": "Mónaco equipaje", "relevant": ["maleta"]},
+        {"id": "viaje", "text": "Niebla trip", "relevant": ["journey"]}
+      ]
+    },
+    {
+      "id": "workspace-anchor",
+      "records": [
+        {"key": "folder", "content": "La carpeta Dalia está bajo contenidos impresos.", "scope": "workspace:active"},
+        {"key": "other", "content": "La carpeta Dalia es un paquete temporal.", "scope": "workspace:other"},
+        {"key": "proposed", "content": "The Dalia directory is a test location.", "source": "model"}
+      ],
+      "queries": [
+        {"id": "active", "text": "Dalia directory", "relevant": ["folder"]},
+        {"id": "personal", "text": "Dalia directory", "scopes": ["personal"], "relevant": []}
+      ]
+    },
+    {
+      "id": "direct-over-alias",
+      "records": [
+        {"key": "notebook", "content": "The Ceres notebook is navy blue."},
+        {"key": "duplicate-topic", "content": "El cuaderno Ceres era una cubierta antigua."},
+        {"key": "recipe", "content": "The Sesamo recipe uses cardamom."}
+      ],
+      "queries": [
+        {"id": "exact", "text": "Ceres notebook", "relevant": ["notebook"]},
+        {"id": "spanish", "text": "receta Sésamo", "relevant": ["recipe"]}
+      ]
+    },
+    {
+      "id": "record-lifecycle",
+      "records": [
+        {"key": "record", "content": "The Sabina mailbox is on Elm Street."},
+        {"key": "web-copy", "content": "The Sabina MAILBOX is on Elm Street.", "source": "web", "approve": true},
+        {"key": "delete-me", "content": "The test receiver moved to Sorrel."}
+      ],
+      "queries": [
+        {"id": "owner-provenance", "text": "Sabina mailbox", "relevant": ["record"]},
+        {"id": "corrected", "before": {"key": "record", "correct_to": "The Sabina mailbox is on Birch Street."}, "text": "Sabina mailbox Birch", "relevant": ["record"]},
+        {"id": "deleted", "before": {"key": "delete-me", "delete": true}, "text": "Sorrel receiver", "relevant": []}
+      ]
+    },
+    {
+      "id": "bounded-packing",
+      "records": [
+        {"key": "one", "content": "Primary Cobalt star chart location: ", "repeat": {"text": "a", "count": 1100}},
+        {"key": "two", "content": "Second Cobalt star chart location: ", "repeat": {"text": "b", "count": 1100}},
+        {"key": "three", "content": "Third Cobalt star chart location: ", "repeat": {"text": "c", "count": 1100}},
+        {"key": "small", "content": "Cobalt star chart appendix: ", "repeat": {"text": "d", "count": 300}},
+        {"key": "too-large", "content": "Cobalt star chart dated gloss: ", "repeat": {"text": "\u0001", "count": 1155}}
+      ],
+      "queries": [
+        {"id": "whole-records", "text": "Cobalt star chart", "relevant": ["one", "two", "three", "small"]}
+      ]
+    }
+  ]
+}

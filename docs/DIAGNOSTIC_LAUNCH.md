@@ -1,5 +1,15 @@
 # Diagnostic launch and conversation evidence
 
+**2026-10-21 IV-D integration:** [current evidence](INTEGRATION_VALIDATION_IVD.md)
+validates fake-service correlations and builds the IV-C frontend. The canonical
+build emits `assets/sam-build.json`, HTML `sam-ui-source` and DOM
+`data-sam-ui-source` / `data-sam-ui-commit`, supplementing the owner-window HTML
+fingerprint. File-only `scripts/check_frontend_assets.py` checks current source and
+compiled entry assets. These identify code; they are not readiness or owner proof.
+`ui.document_loaded` remains DOMContentLoaded, not interactive paint. HTTP headers
+do not isolate provider-internal queuing; `playback.first_write` is acceptance,
+not acoustic presentation. No real cold-start/device timing is inferred from tests.
+
 Implementation checkpoints 1–3 — 2026-10-13. No version bump or release publication.
 
 ## Unified owner launch (2026-10-14 development)
@@ -97,6 +107,36 @@ next checkpoint; this does not claim the beta's intermittent stall is solved.
 
 
 ## Conversation timing and ownership
+
+**V-A amendment (2026-10-22):** `provider.json_request`,
+`provider.json_headers` and `provider.json_closed` cover JSON health/inventory
+preflight separately from streaming request/headers/first line. They retain the
+current generation/command context plus a hashed cancellation-operation identity;
+elapsed header and body/decode completion or failed/cancelled retirement are
+content-free. A slow preflight before `provider.request` is now distinguishable
+from a streaming-header wait. No URLs, credentials, model IDs, JSON/token content
+or raw errors are added. `provider.retirement` records blocked/cancelled discovery
+retirement. Retention/allowlists and summary bounds remain unchanged. Virtual-clock
+MockTransport tests protect success, HTTP rejection, malformed JSON and cancellation.
+These observations do not identify provider-internal queues or the owner's stall.
+
+**IV-C development amendment (2026-10-21):** separate content-free intervals now
+cover dispatch-to-turn commitment, synthesis/first PCM, first accepted output
+write and playback-to-drain. Summaries add `longest_commit_ms`,
+`longest_synthesis_ms`, `longest_output_wait_ms` and `longest_playback_ms` within
+the existing 128-pending/256-history bounds. No per-frame audio logging is added.
+HTTP streaming records request, response headers, first nonempty line and close
+with elapsed durations/counts; `model.first_token` remains the useful-text signal.
+A first SSE line can be metadata and is not called a token. Internal provider
+queuing is inseparable from transport/server time unless the provider supplies
+additional trusted evidence. No timeout/restart/readiness change accompanies this.
+
+Supervisor component readiness, authenticated UI bootstrap/snapshot and owner
+document load have distinct records. `ui.assets.resource` is a short hash of
+shipped HTML, without paths/content; source DOM exposes development/build and
+experimental visual identity markers. Document load is not first paint, WebGL
+success or interactive readiness. No extra protocol command/telemetry endpoint
+was introduced. See [IV-C scope, tests and remaining evidence](RESPONSIVE_PRESENCE_IVC.md).
 
 A bounded read-only event projection at the runtime records existing voice state,
 first partial/final presence (never text), committed user turns, generation/stream

@@ -1,0 +1,1757 @@
+[
+  {
+    "name": "startup",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 1,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": true,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": null,
+          "model": null,
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": null,
+          "desired_model": null,
+          "provider_scan_active": false,
+          "provider_discovery_state": "blocked",
+          "provider_retrying": false,
+          "provider_discovery_reason": "Initial discovery pending",
+          "pending_provider_request_id": null,
+          "selection_reason": "explicit runtime provider",
+          "provider_catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "model_unavailable_reason": "Initial discovery pending",
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "configured",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "audio_reactivity": 0.7,
+            "motion_intensity": 0.6,
+            "particle_density": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run",
+            "memory.list",
+            "memory.get",
+            "memory.create",
+            "memory.correct",
+            "memory.approve",
+            "memory.delete",
+            "memory.propose"
+          ],
+          "capability_authority_active": true,
+          "capability_authority_epoch": 0,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "identity-2",
+            "session_id": "session",
+            "revision": 0,
+            "persistent": true,
+            "launch_policy": "resume",
+            "history": [],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "session",
+                "message_count": 1,
+                "updated_at_ms": 0
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "session"
+      }
+    ]
+  },
+  {
+    "name": "loading",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 2,
+        "payload": {
+          "state": "loading_model",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": null,
+          "desired_model": null,
+          "request_id": "select",
+          "provider": "lm-studio",
+          "model": "m1-chat"
+        },
+        "session_id": "session"
+      }
+    ]
+  },
+  {
+    "name": "selected",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 3,
+        "payload": {
+          "command_id": "select",
+          "command_type": "control.model.select",
+          "status": "started",
+          "outcome": "started",
+          "reason": "Route switch started",
+          "provider": null,
+          "model": null,
+          "provider_refresh_started": true
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 4,
+        "payload": {
+          "state": "scanning",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "request_id": "select"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 5,
+        "payload": {
+          "state": "ready",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "reason": "fixture route confirmed",
+          "request_id": "select"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "local.control",
+        "monotonic_ms": 6,
+        "payload": {
+          "kind": "switch_inference",
+          "outcome": "success",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "request_id": "select"
+        },
+        "session_id": "session"
+      }
+    ]
+  },
+  {
+    "name": "first-answer",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 7,
+        "payload": {
+          "command_id": "first",
+          "command_type": "control.user_message.submit",
+          "status": "applied"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 8,
+        "payload": {
+          "role": "user",
+          "text": "First request",
+          "source": "text",
+          "command_id": "first"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 9,
+        "payload": {
+          "from": "IDLE",
+          "to": "THINKING",
+          "reason": "text_request"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "model.delta",
+        "monotonic_ms": 10,
+        "payload": {
+          "text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "model.completed",
+        "monotonic_ms": 11,
+        "payload": {
+          "text": "Committed answer.",
+          "outcome": "completed"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 12,
+        "payload": {
+          "role": "assistant",
+          "text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.started",
+        "monotonic_ms": 13,
+        "payload": {
+          "enabled": true
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 14,
+        "payload": {
+          "from": "THINKING",
+          "to": "SPEAKING",
+          "reason": "tts_started"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 15,
+        "payload": {
+          "component": "synthesis",
+          "state": "healthy",
+          "reason": "ready"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 16,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 0,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 17,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 1,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 18,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 2,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 19,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 3,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 20,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 4,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 21,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 5,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 22,
+        "payload": {
+          "component": "playback",
+          "state": "healthy",
+          "reason": "ready",
+          "retrying": false
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.completed",
+        "monotonic_ms": 23,
+        "payload": {
+          "spoken_text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 24,
+        "payload": {
+          "from": "SPEAKING",
+          "to": "IDLE",
+          "reason": "tts_completed"
+        },
+        "session_id": "session",
+        "turn_id": "identity-3",
+        "generation_id": "identity-4",
+        "cancellation_id": "identity-5"
+      }
+    ]
+  },
+  {
+    "name": "scan-during-turn",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 25,
+        "payload": {
+          "command_id": "scan-race",
+          "command_type": "control.providers.rescan",
+          "status": "applied",
+          "provider_refresh_started": true
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 26,
+        "payload": {
+          "state": "scanning",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "request_id": "scan-race"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 27,
+        "payload": {
+          "command_id": "slow",
+          "command_type": "control.user_message.submit",
+          "status": "applied"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 28,
+        "payload": {
+          "role": "user",
+          "text": "Slow request",
+          "source": "text",
+          "command_id": "slow"
+        },
+        "session_id": "session",
+        "turn_id": "identity-6",
+        "generation_id": "identity-7",
+        "cancellation_id": "identity-8"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 29,
+        "payload": {
+          "from": "IDLE",
+          "to": "THINKING",
+          "reason": "text_request"
+        },
+        "session_id": "session",
+        "turn_id": "identity-6",
+        "generation_id": "identity-7",
+        "cancellation_id": "identity-8"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 30,
+        "payload": {
+          "state": "failed",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "reason": "A response started during model discovery; wait for it, then Rescan",
+          "request_id": "scan-race",
+          "preserve_current": true
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "tool.requested",
+        "monotonic_ms": 31,
+        "payload": {
+          "tool_id": "memory.create"
+        },
+        "generation_id": "identity-7",
+        "tool_call_id": "model-forgery"
+      },
+      {
+        "protocol": 1,
+        "type": "tool.denied",
+        "monotonic_ms": 32,
+        "payload": {
+          "tool_id": "memory.create",
+          "status": "denied",
+          "content_trust": "untrusted_data",
+          "error": "Capability requires a current direct owner action"
+        },
+        "generation_id": "identity-7",
+        "tool_call_id": "model-forgery"
+      }
+    ]
+  },
+  {
+    "name": "replacement-answer",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 33,
+        "payload": {
+          "command_id": "replacement",
+          "command_type": "control.user_message.submit",
+          "status": "applied"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "model.cancelled",
+        "monotonic_ms": 34,
+        "payload": {
+          "reason": "superseded_by_new_user_turn",
+          "outcome": "superseded",
+          "command_id": "slow"
+        },
+        "session_id": "session",
+        "turn_id": "identity-6",
+        "generation_id": "identity-7",
+        "cancellation_id": "identity-8"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 35,
+        "payload": {
+          "role": "user",
+          "text": "New request",
+          "source": "text",
+          "command_id": "replacement"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 36,
+        "payload": {
+          "from": "IDLE",
+          "to": "THINKING",
+          "reason": "text_request"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "model.delta",
+        "monotonic_ms": 37,
+        "payload": {
+          "text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "model.completed",
+        "monotonic_ms": 38,
+        "payload": {
+          "text": "Committed answer.",
+          "outcome": "completed"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 39,
+        "payload": {
+          "role": "assistant",
+          "text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.started",
+        "monotonic_ms": 40,
+        "payload": {
+          "enabled": true
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 41,
+        "payload": {
+          "from": "THINKING",
+          "to": "SPEAKING",
+          "reason": "tts_started"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 42,
+        "payload": {
+          "component": "synthesis",
+          "state": "healthy",
+          "reason": "ready"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 43,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 0,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 44,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 1,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 45,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 2,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 46,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 3,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 47,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 4,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 48,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 5,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 49,
+        "payload": {
+          "component": "playback",
+          "state": "healthy",
+          "reason": "ready",
+          "retrying": false
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.completed",
+        "monotonic_ms": 50,
+        "payload": {
+          "spoken_text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 51,
+        "payload": {
+          "from": "SPEAKING",
+          "to": "IDLE",
+          "reason": "tts_completed"
+        },
+        "session_id": "session",
+        "turn_id": "identity-9",
+        "generation_id": "identity-10",
+        "cancellation_id": "identity-11"
+      }
+    ]
+  },
+  {
+    "name": "console",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 52,
+        "payload": {
+          "command_id": "console",
+          "command_type": "control.capability.execute",
+          "status": "applied",
+          "request_id": "console"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 53,
+        "payload": {
+          "request_id": "console",
+          "capability": "files.read",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 54,
+        "payload": {
+          "request_id": "console",
+          "capability": "files.read",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 55,
+        "payload": {
+          "request_id": "console",
+          "capability": "files.read",
+          "state": "running"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 56,
+        "payload": {
+          "request_id": "console",
+          "capability": "files.read",
+          "state": "completed",
+          "content_trust": "untrusted_data",
+          "result": {
+            "root": "workspace",
+            "path": "notes.txt",
+            "binary": false,
+            "encoding": "utf-8",
+            "content": "Synthetic owner file",
+            "file_size": 20,
+            "bytes_sampled": 20,
+            "lines_returned": 1
+          },
+          "truncated": false
+        }
+      }
+    ]
+  },
+  {
+    "name": "memory",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.rejected",
+        "monotonic_ms": 57,
+        "payload": {
+          "command_id": "denied",
+          "command_type": "control.capability.execute",
+          "error": "authenticated owner connection required",
+          "status": "rejected"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 58,
+        "payload": {
+          "command_id": "memory-create",
+          "command_type": "control.capability.execute",
+          "status": "applied",
+          "request_id": "memory-create"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 59,
+        "payload": {
+          "request_id": "memory-create",
+          "capability": "memory.create",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 60,
+        "payload": {
+          "request_id": "memory-create",
+          "capability": "memory.create",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 61,
+        "payload": {
+          "request_id": "memory-create",
+          "capability": "memory.create",
+          "state": "running"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 62,
+        "payload": {
+          "request_id": "memory-create",
+          "capability": "memory.create",
+          "state": "completed",
+          "content_trust": "untrusted_data",
+          "result": {
+            "record": {
+              "id": "identity-12",
+              "owner_id": "identity-13",
+              "kind": "preference",
+              "scope": "personal",
+              "content": "Use concise replies",
+              "source_kind": "owner",
+              "source_ref": "memory-create",
+              "review": "reviewed",
+              "reviewed_by": "identity-13",
+              "revision": 1,
+              "created_at": "2000-01-01T00:00:00+00:00",
+              "updated_at": "2000-01-01T00:00:00+00:00",
+              "update_ref": null
+            }
+          },
+          "truncated": false
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 63,
+        "payload": {
+          "command_id": "memory-stale",
+          "command_type": "control.capability.execute",
+          "status": "applied",
+          "request_id": "memory-stale"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 64,
+        "payload": {
+          "request_id": "memory-stale",
+          "capability": "memory.correct",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 65,
+        "payload": {
+          "request_id": "memory-stale",
+          "capability": "memory.correct",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 66,
+        "payload": {
+          "request_id": "memory-stale",
+          "capability": "memory.correct",
+          "state": "running"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 67,
+        "payload": {
+          "request_id": "memory-stale",
+          "capability": "memory.correct",
+          "state": "failed",
+          "content_trust": "untrusted_data",
+          "error": "Memory changed or missing; refresh before correcting"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 68,
+        "payload": {
+          "command_id": "memory-list",
+          "command_type": "control.capability.execute",
+          "status": "applied",
+          "request_id": "memory-list"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 69,
+        "payload": {
+          "request_id": "memory-list",
+          "capability": "memory.list",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 70,
+        "payload": {
+          "request_id": "memory-list",
+          "capability": "memory.list",
+          "state": "queued"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 71,
+        "payload": {
+          "request_id": "memory-list",
+          "capability": "memory.list",
+          "state": "running"
+        }
+      },
+      {
+        "protocol": 1,
+        "type": "capability.state",
+        "monotonic_ms": 72,
+        "payload": {
+          "request_id": "memory-list",
+          "capability": "memory.list",
+          "state": "completed",
+          "content_trust": "untrusted_data",
+          "result": {
+            "records": [
+              {
+                "id": "identity-12",
+                "owner_id": "identity-13",
+                "kind": "preference",
+                "scope": "personal",
+                "content": "Use concise replies",
+                "source_kind": "owner",
+                "source_ref": "memory-create",
+                "review": "reviewed",
+                "reviewed_by": "identity-13",
+                "revision": 1,
+                "created_at": "2000-01-01T00:00:00+00:00",
+                "updated_at": "2000-01-01T00:00:00+00:00",
+                "update_ref": null,
+                "preview": false
+              }
+            ],
+            "next_offset": 1,
+            "has_more": false
+          },
+          "truncated": false
+        }
+      }
+    ]
+  },
+  {
+    "name": "unavailable",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 73,
+        "payload": {
+          "command_id": "failure",
+          "command_type": "control.providers.rescan",
+          "status": "applied",
+          "provider_refresh_started": true
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 74,
+        "payload": {
+          "state": "scanning",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "request_id": "failure"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 75,
+        "payload": {
+          "state": "blocked",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "reason": "No conversational model is ready",
+          "request_id": "failure",
+          "preserve_current": false
+        },
+        "session_id": "session"
+      }
+    ]
+  },
+  {
+    "name": "recovered-answer",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 76,
+        "payload": {
+          "command_id": "recover",
+          "command_type": "control.providers.rescan",
+          "status": "applied",
+          "provider_refresh_started": true
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 77,
+        "payload": {
+          "state": "scanning",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "request_id": "recover"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "provider.discovery",
+        "monotonic_ms": 78,
+        "payload": {
+          "state": "ready",
+          "model_unload_supported": false,
+          "catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "reason": "fixture route confirmed",
+          "request_id": "recover"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "control.acknowledged",
+        "monotonic_ms": 79,
+        "payload": {
+          "command_id": "after-recovery",
+          "command_type": "control.user_message.submit",
+          "status": "applied"
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 80,
+        "payload": {
+          "role": "user",
+          "text": "Continue",
+          "source": "text",
+          "command_id": "after-recovery"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 81,
+        "payload": {
+          "from": "IDLE",
+          "to": "THINKING",
+          "reason": "text_request"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "model.delta",
+        "monotonic_ms": 82,
+        "payload": {
+          "text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "model.completed",
+        "monotonic_ms": 83,
+        "payload": {
+          "text": "Committed answer.",
+          "outcome": "completed"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 84,
+        "payload": {
+          "role": "assistant",
+          "text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.started",
+        "monotonic_ms": 85,
+        "payload": {
+          "enabled": true
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 86,
+        "payload": {
+          "from": "THINKING",
+          "to": "SPEAKING",
+          "reason": "tts_started"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 87,
+        "payload": {
+          "component": "synthesis",
+          "state": "healthy",
+          "reason": "ready"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 88,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 0,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 89,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 1,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 90,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 2,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 91,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 3,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 92,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 4,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 93,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 5,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 94,
+        "payload": {
+          "component": "playback",
+          "state": "healthy",
+          "reason": "ready",
+          "retrying": false
+        },
+        "session_id": "session"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.completed",
+        "monotonic_ms": 95,
+        "payload": {
+          "spoken_text": "Committed answer."
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 96,
+        "payload": {
+          "from": "SPEAKING",
+          "to": "IDLE",
+          "reason": "tts_completed"
+        },
+        "session_id": "session",
+        "turn_id": "identity-14",
+        "generation_id": "identity-15",
+        "cancellation_id": "identity-16"
+      }
+    ]
+  },
+  {
+    "name": "reattach",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 97,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": true,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "lm-studio",
+          "model": "m1-chat",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": "lm-studio",
+          "desired_model": "m1-chat",
+          "provider_scan_active": false,
+          "provider_discovery_state": "ready",
+          "provider_retrying": false,
+          "provider_discovery_reason": "fixture route confirmed",
+          "pending_provider_request_id": null,
+          "selection_reason": "fixture route confirmed",
+          "provider_catalog": [
+            {
+              "id": "lm-studio",
+              "running": true,
+              "models": [],
+              "installed_models": [
+                "m1-chat"
+              ],
+              "detail": "Synthetic local inventory"
+            }
+          ],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "configured",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "audio_reactivity": 0.7,
+            "motion_intensity": 0.6,
+            "particle_density": 0.6,
+            "intensity": 0.82,
+            "surface_flow": 0.6
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run",
+            "memory.list",
+            "memory.get",
+            "memory.create",
+            "memory.correct",
+            "memory.approve",
+            "memory.delete",
+            "memory.propose"
+          ],
+          "capability_authority_active": true,
+          "capability_authority_epoch": 0,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "identity-2",
+            "session_id": "session",
+            "revision": 0,
+            "persistent": true,
+            "launch_policy": "resume",
+            "history": [
+              {
+                "turn_id": "identity-3",
+                "role": "user",
+                "text": "First request",
+                "truncated": false
+              },
+              {
+                "turn_id": "identity-3",
+                "role": "assistant",
+                "text": "Committed answer.",
+                "truncated": false
+              },
+              {
+                "turn_id": "identity-6",
+                "role": "user",
+                "text": "Slow request",
+                "truncated": false
+              },
+              {
+                "turn_id": "identity-9",
+                "role": "user",
+                "text": "New request",
+                "truncated": false
+              },
+              {
+                "turn_id": "identity-9",
+                "role": "assistant",
+                "text": "Committed answer.",
+                "truncated": false
+              },
+              {
+                "turn_id": "identity-14",
+                "role": "user",
+                "text": "Continue",
+                "truncated": false
+              },
+              {
+                "turn_id": "identity-14",
+                "role": "assistant",
+                "text": "Committed answer.",
+                "truncated": false
+              }
+            ],
+            "history_limited": false,
+            "incomplete_turns": [
+              "identity-6"
+            ],
+            "retained": [
+              {
+                "session_id": "session",
+                "message_count": 7,
+                "updated_at_ms": 0
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "session"
+      }
+    ]
+  }
+]

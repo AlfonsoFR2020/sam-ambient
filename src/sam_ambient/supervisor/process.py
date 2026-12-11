@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import signal
 from collections.abc import Callable
@@ -17,6 +18,7 @@ from sam_ambient.supervisor.models import (
     HealthState,
     LaunchContext,
 )
+from sam_ambient.supervisor.stop import ProcessStop, ProcessStopOutcome
 
 _READY_PREFIX = b"SAM_READY "
 _MAX_READY_LINE = 8 * 1024
@@ -30,8 +32,8 @@ class ManagedProcess(Protocol):
 
     async def wait(self) -> int: ...
 
-    async def stop(self, timeout_s: float, *, intent: str = "quit") -> bool:
-        """Stop the process and return whether a forced kill was required."""
+    async def stop(self, timeout_s: float, *, intent: str = "quit") -> ProcessStopOutcome | bool:
+        """Return observed cleanup; legacy bool results mean forced escalation only."""
 
 
 class ProcessLauncher(Protocol):
@@ -116,6 +118,9 @@ class SubprocessManagedProcess:
         self._request_shutdown = request_shutdown
         self._request_restart = request_restart
         self._drain_task: asyncio.Task[None] | None = None
+        self._ready_reader: asyncio.Future | None = None
+        self.cleanup_report: dict | None = None
+        self._stop_operation: ProcessStop | None = None
 
     @property
     def pid(self) -> int:
@@ -124,6 +129,8 @@ class SubprocessManagedProcess:
     async def wait_ready(self, timeout_s: float) -> HealthReport:
         if self._process.stdout is None:  # pragma: no cover - launcher always pipes stdout
             raise RuntimeError("supervised process has no readiness channel")
+        finished = asyncio.get_running_loop().create_future()
+        self._ready_reader = finished
         try:
             async with asyncio.timeout(timeout_s):
                 while True:
@@ -131,6 +138,7 @@ class SubprocessManagedProcess:
                     if not line:
                         raise RuntimeError("component exited before readiness")
                     if not line.startswith(_READY_PREFIX):
+                        self._accept_cleanup_report(line)
                         forward_diagnostic(line)
                         continue
                     if len(line) > _MAX_READY_LINE:
@@ -150,12 +158,18 @@ class SubprocessManagedProcess:
             raise TimeoutError("component startup timed out") from None
         except (json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
             raise RuntimeError("component emitted invalid readiness data") from error
+        finally:
+            if not finished.done():
+                finished.set_result(None)
+            self._ready_reader = None
 
     async def _drain_stdout(self) -> None:
         if self._process.stdout is None:
             return
         try:
             while line := await self._process.stdout.readline():
+                if self._accept_cleanup_report(line):
+                    continue
                 if line.startswith(PREFIX):
                     forward_diagnostic(line)
                 elif self._request_shutdown is not None and line.startswith(b"SAM_SHUTDOWN "):
@@ -175,43 +189,71 @@ class SubprocessManagedProcess:
         except (ValueError, asyncio.CancelledError):
             pass
 
+    def _accept_cleanup_report(self, line: bytes) -> bool:
+        if not line.startswith(b"SAM_CLEANUP ") or len(line) > 1024:
+            return False
+        try:
+            report = json.loads(line[len(b"SAM_CLEANUP ") :])
+        except (ValueError, UnicodeError):
+            return False
+        if (
+            not isinstance(report, dict)
+            or set(report) != {"instance_id", "state", "pending", "failures"}
+            or report["instance_id"] != self._instance_id
+            or not isinstance(report["state"], str)
+            or report["state"] not in {"completed", "pending_quarantined", "failed"}
+            or any(
+                type(report[k]) is not int or not 0 <= report[k] <= 16
+                for k in ("pending", "failures")
+            )
+        ):
+            return False
+        if (
+            (report["state"] == "completed" and (report["pending"] or report["failures"]))
+            or (
+                report["state"] == "pending_quarantined"
+                and (not report["pending"] or report["failures"])
+            )
+            or (report["state"] == "failed" and not report["failures"])
+        ):
+            return False
+        self.cleanup_report = report
+        diagnostic("component.cleanup", **report)
+        return True
+
     async def wait(self) -> int:
         return await self._process.wait()
 
-    async def stop(self, timeout_s: float, *, intent: str = "quit") -> bool:
+    @property
+    def stop_status(self) -> ProcessStopOutcome | None:
+        return self._stop_operation.snapshot() if self._stop_operation else None
+
+    async def stop(
+        self, timeout_s: float, *, intent: str = "quit", wait_budget_s: float | None = None
+    ) -> ProcessStopOutcome:
         if intent not in {"quit", "restart"}:
             raise ValueError("managed process stop intent must be quit or restart")
-        if self._process.returncode is not None:
-            await self._finish_drain()
-            return False
-        # Graceful stop works on Windows too; escalation remains bounded.
-        if self._process.stdin is not None:
-            try:
-                self._process.stdin.write(f"SAM_STOP {intent}\n".encode("ascii"))
-                await self._process.stdin.drain()
-                self._process.stdin.close()
-            except (OSError, ConnectionError):
-                pass
-        else:
-            self._signal(signal.SIGTERM)
-        try:
-            async with asyncio.timeout(timeout_s):
-                await self._process.wait()
-            forced = False
-        except TimeoutError:
-            # Windows doesn't define SIGKILL; its helper uses process.kill().
-            self._signal(signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
-            await self._process.wait()
-            forced = True
-        await self._finish_drain()
-        diagnostic(
-            "component.stopped",
-            instance_id=self._instance_id,
-            forced=forced,
-            exit_code=self._process.returncode,
-            intent=intent,
+        if not math.isfinite(timeout_s) or timeout_s <= 0:
+            raise ValueError("managed stop budget must be positive and finite")
+        budget = timeout_s if wait_budget_s is None else wait_budget_s
+        if not math.isfinite(budget) or budget < 0:
+            raise ValueError("caller wait budget must be finite and nonnegative")
+        if self._stop_operation is None:
+            self._stop_operation = ProcessStop(self, timeout_s, intent)
+        operation = self._stop_operation
+        await asyncio.wait(
+            (operation.owner,),
+            timeout=min(budget, max(0, operation.deadline - asyncio.get_running_loop().time())),
         )
-        return forced
+        result = operation.snapshot()
+        diagnostic(
+            "component.stop",
+            instance_id=self._instance_id,
+            state=result.state.value,
+            forced=result.forced,
+            pending=int(not result.resources_released),
+        )
+        return result
 
     def _signal(self, requested: signal.Signals) -> None:
         if os.name != "nt":
@@ -232,8 +274,17 @@ class SubprocessManagedProcess:
                 pass
 
     async def _finish_drain(self) -> None:
+        if self._stop_operation is not None:
+            await asyncio.wait(
+                (self._stop_operation.owner,),
+                timeout=max(0, self._stop_operation.deadline - asyncio.get_running_loop().time()),
+            )
+            return
         if self._drain_task is None:
             return
+        # Give already-buffered final records one loop turn before cancellation;
+        # no new wall-clock grace is added to the supervised stop budget.
+        await asyncio.wait((self._drain_task,), timeout=0)
         self._drain_task.cancel()
         await asyncio.gather(self._drain_task, return_exceptions=True)
         self._drain_task = None

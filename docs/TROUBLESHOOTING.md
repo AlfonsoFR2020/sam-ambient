@@ -5,6 +5,59 @@ For safe lifecycle detail, run `uv run sam-ambient --verbose`. JSON diagnostics:
 `uv run sam doctor --root . --json`. DEBUG adds Sam diagnostics without HTTP bodies,
 prompts, file contents, credentials, or microphone audio.
 
+## Private candidate recovery
+
+### v0.3.0 source and typed readiness
+
+A source version can be current while its generated frontend is older. Run the
+frontend provenance check before starting from source. Use the supported build
+procedure if the inputs differ. [Candidate setup](GETTING_STARTED.md#v030-source-candidate)
+
+For a typed response failure, check the exact activated local model and whether
+its service is reachable. A listed alias can still need to be loaded separately.
+If an answer stopped partway, inspect Saved History before submitting again. Sam
+keeps incomplete responses out of committed assistant messages. Shutdown and
+recovery only retire resources that Sam can confirm it owns.
+
+- **Provider unavailable.** Start with a known healthy loopback route and the exact conversational model alias. Installed, loaded and ready describe different states. An owner-configured LM Studio loopback URL can be checked independently of the CLI. A missing, unusable or stopped CLI does not establish endpoint failure. A profile with unavailable inventory can be left saved for later activation. [Cold provider recovery](COLD_PROVIDER_RECOVERY.md)
+- **Native startup responds 503.** Retain the initialization phase, elapsed time, exact binary and model identity, slot state and inventory. S26 repeated the tokenizer-stage stall. A later check confirmed the process and port disappeared after the in-job observation timed out. The backend cause is open. S26 receipt
+- **Speech unavailable or voice list stale.** Keep typing. Try **Refresh local voices** from the idle authenticated window and check the inventory status. Confirm the selected voice separately from recognition and reply language. Installed speech still needs runtime acceptance. S27 speech evidence
+- **History or Console shows uncertainty.** Reconnect through the owner window and refresh saved History or repeat search before submitting new work. A prior operation may have retired without a confirmed outcome. A stale search observation cannot authorize access to a replacement file. S28 boundaries
+
+Example for an already-running LM Studio endpoint in trusted S27/S28 configuration, using the port configured by the owner. Set the model to the exact alias advertised by that endpoint. Copy these keys into the appropriate tables of the existing configuration.
+
+```toml
+[provider]
+preference = "lm-studio"
+base_url = "http://127.0.0.1:1234/v1"
+
+[privacy]
+allow_cloud = false
+```
+
+**Memory unavailable after changing builds.** Check which profile and database you opened. S41 rejects schema 3. Quit the newer build and open a separate copy of the verified pre-upgrade snapshot with S41 for rollback. Keep the migrated database intact. [Memory upgrade and rollback](USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade)
+
+## Unresolved speech cleanup (isolated I1-C3 candidate)
+
+The unreleased I1-C3 lifecycle repair distinguishes
+completed cleanup, pending/quarantined ownership and failure. Quarantined speech
+blocks replacement synthesis while typed interaction remains available. A stopped
+core process does not itself prove a native speech helper was reaped. The core
+reports unresolved cleanup to its supervisor and exits with code 3 if normal loop
+teardown would cancel owned transport observers. Review the correlated cleanup
+record; do not infer ownership from a reused PID or stop unrelated processes.
+The same unresolved-exit guard applies to explicit diagnostic speech probes.
+This candidate does not change the published v0.2.5 or enable incremental speech.
+
+The isolated I1-C5 supervisor repair also
+distinguishes confirmed process/pipe retirement from pending or failed cleanup.
+`SAM_SUPERVISOR_CLEANUP` plus code 3 means the supervisor could not confirm a clean
+shutdown; a broken reporting channel still fails with code 3. Native exit alone
+does not erase a child's unresolved cleanup report. Do not retry by launching
+replacement processes or terminate unrelated PIDs. Embedded callers must retain
+the event loop and cleanup owner while pending, or use an explicit unresolved-exit
+boundary. C5 has fake/synthetic acceptance, not new installed-speech acceptance.
+
 ## Configuration error
 
 Sam names malformed TOML, unknown keys, wrong types, and unsupported
@@ -17,9 +70,12 @@ fallback discovery.
 
 ## Browser or UI does not open
 
-Open **http://127.0.0.1:8766** manually. A failed browser handoff does not stop Sam.
-Development builds prefer installed Edge/Chrome/Chromium app mode in a Sam-only
-profile. `--ui-mode browser` bypasses it. There is no browser installation, native
+Use the reported owner-window startup error to repair the installed Edge/Chrome
+or Python Playwright setup, then restart through `Start Sam.cmd`. A manually
+opened loopback URL is an unauthenticated debug view; it cannot replace the
+private owner binding. Source launches use app mode in a Sam-only profile and
+fail closed when that binding cannot be created. `--ui-mode browser` is a debug
+surface, not an authentication bypass. There is no browser installation, native
 shell fallback, or broad process-kill fallback; if automatic app-window closure is
 refused, close the stopped page yourself. Closing the dedicated window gracefully
 stops Sam; closing a fallback browser tab does not. A second launch reports the existing UI URL.
@@ -36,7 +92,8 @@ Quit through **Quit Sam** or Ctrl+Q; confirm once. The page shows that Sam has
 stopped and can be closed. Ctrl+C in the launch console also stops the managed
 components. Merely closing a fallback browser tab leaves Sam running.
 Confirmation is an in-app **Confirm quit / Cancel** dialog with keyboard focus;
-Escape cancels it. After acknowledgement, reconnection is disabled.
+Escape cancels it. After accepted shutdown, reconnection is disabled;
+acknowledgement is not evidence that external models/services have already stopped.
 
 ## Native shell does not build
 
@@ -140,3 +197,9 @@ degrade the core rather than causing a restart loop. Do not delete the state
 database to bypass revoked capabilities. After reviewing the cause, the trusted
 console option `--restore-capabilities` explicitly leaves persisted safe mode;
 then start Sam again. No model or UI tool can restore this authority.
+
+## Console and local readiness
+
+Rescan reports its own outcome. A configured recognition language is a preference; check capture and spoken output separately in Speech readiness. Browser actions are limited to the isolated browser. Open requires an explicit public HTTPS URL with no embedded credentials. Read requires a current page, and closing an already closed browser is harmless. If closure could not be confirmed, retry Close before opening a page. See the latest result for an actionable reason.
+
+If clipboard access is refused, open **View status text for manual copy** and use your usual copy shortcut. Check the current outcome before repeating an uncertain action.

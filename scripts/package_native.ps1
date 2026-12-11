@@ -56,11 +56,20 @@ foreach ($required in @("sam-supervisor.exe", "sam-core.exe", "sam-ui.exe", "com
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $companion "companion-manifest.json") | ConvertFrom-Json
 if (-not $manifest.version) { throw "Companion manifest has no version" }
 
+Push-Location $repository
+try {
+    uv run --no-sync python scripts/check_frontend_assets.py --companion $companion
+    if ($LASTEXITCODE -ne 0) { throw "Native frontend source or companion parity failed" }
+} finally {
+    Pop-Location
+}
+
 $configPath = Join-Path $work "tauri.package.json"
 $resourceSource = ($companion -replace '\\', '/') + "/"
 $config = @{
     build = @{
-        beforeBuildCommand = "node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vite.js build"
+        # Both native processes must embed the same verified canonical build.
+        beforeBuildCommand = ""
     }
     bundle = @{
         active = $true

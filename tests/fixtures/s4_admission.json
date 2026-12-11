@@ -1,0 +1,131 @@
+[
+  {
+    "name": "revoked-loading",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 36545283,
+        "payload": {
+          "state": "IDLE",
+          "provider": "fake",
+          "model": "confirmed-old",
+          "provider_discovery_state": "loading_model",
+          "capability_authority_active": false,
+          "capability_authority_epoch": 1,
+          "conversation": {
+            "runtime_id": "918ea6ef-58b7-4078-ba9f-7661b1ee234a",
+            "session_id": "4fa0603c-97ad-4f14-9822-88203e4c2b36",
+            "revision": 0,
+            "persistent": true,
+            "launch_policy": "resume",
+            "history": [],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "4fa0603c-97ad-4f14-9822-88203e4c2b36",
+                "message_count": 1,
+                "updated_at_ms": 1793469228586
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "4fa0603c-97ad-4f14-9822-88203e4c2b36"
+      }
+    ]
+  },
+  {
+    "name": "saved-answer",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 36545350,
+        "payload": {
+          "state": "IDLE",
+          "provider": "fake",
+          "model": "confirmed-old",
+          "provider_discovery_state": "loading_model",
+          "capability_authority_active": false,
+          "capability_authority_epoch": 1,
+          "conversation": {
+            "runtime_id": "918ea6ef-58b7-4078-ba9f-7661b1ee234a",
+            "session_id": "4fa0603c-97ad-4f14-9822-88203e4c2b36",
+            "revision": 0,
+            "persistent": true,
+            "launch_policy": "resume",
+            "history": [
+              {
+                "turn_id": "083ddd60-4d07-4fb0-b9c6-fe7bd50792ad",
+                "role": "user",
+                "text": "Synthetic permitted request",
+                "truncated": false
+              },
+              {
+                "turn_id": "083ddd60-4d07-4fb0-b9c6-fe7bd50792ad",
+                "role": "assistant",
+                "text": "Hello Sam",
+                "truncated": false
+              }
+            ],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "4fa0603c-97ad-4f14-9822-88203e4c2b36",
+                "message_count": 2,
+                "updated_at_ms": 1793469228637
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "4fa0603c-97ad-4f14-9822-88203e4c2b36"
+      }
+    ]
+  },
+  {
+    "name": "explicit-new",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 36545361,
+        "payload": {
+          "state": "IDLE",
+          "provider": "fake",
+          "model": "confirmed-old",
+          "provider_discovery_state": "ready",
+          "capability_authority_active": false,
+          "capability_authority_epoch": 1,
+          "conversation": {
+            "runtime_id": "918ea6ef-58b7-4078-ba9f-7661b1ee234a",
+            "session_id": "f71479eb-312f-4145-992f-994bdc12d7c8",
+            "revision": 1,
+            "persistent": true,
+            "launch_policy": "resume",
+            "history": [],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "f71479eb-312f-4145-992f-994bdc12d7c8",
+                "message_count": 0,
+                "updated_at_ms": 1793469228652
+              },
+              {
+                "session_id": "4fa0603c-97ad-4f14-9822-88203e4c2b36",
+                "message_count": 2,
+                "updated_at_ms": 1793469228637
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "f71479eb-312f-4145-992f-994bdc12d7c8"
+      }
+    ]
+  }
+]

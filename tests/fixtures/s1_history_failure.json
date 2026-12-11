@@ -1,0 +1,416 @@
+[
+  {
+    "name": "ready",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "system.ready",
+        "monotonic_ms": 1,
+        "payload": {
+          "state": "IDLE",
+          "playback_generation_id": null,
+          "sam_version": "0.2.5",
+          "microphone_enabled": false,
+          "voice_input": {
+            "mode": "ordinary",
+            "state": "unavailable",
+            "sequence": 0,
+            "gesture_id": null,
+            "reason": null
+          },
+          "interruption_policy": "standard",
+          "tts_output_enabled": true,
+          "sam_name": "Sam",
+          "sam_author": "Alfonso Ernesto de la Fuente Ruiz, PhD",
+          "provider": "phase9-fake",
+          "model": "fake",
+          "model_unload_supported": false,
+          "pending_provider": null,
+          "pending_model": null,
+          "desired_provider": null,
+          "desired_model": null,
+          "provider_scan_active": false,
+          "provider_discovery_state": "blocked",
+          "provider_retrying": false,
+          "provider_discovery_reason": null,
+          "pending_provider_request_id": null,
+          "selection_reason": "explicit runtime provider",
+          "provider_catalog": [],
+          "model_unavailable_reason": null,
+          "stt_status": "not configured",
+          "recognition_language": "auto",
+          "tts_backend": "configured",
+          "tts_selection": null,
+          "cloud_allowed": false,
+          "visual_settings": {
+            "quality": "auto",
+            "device_profile": "auto",
+            "reduced_motion": "system",
+            "audio_reactivity": 0.7,
+            "motion_intensity": 0.6,
+            "surface_flow": 0.6,
+            "particle_density": 0.6,
+            "intensity": 0.82
+          },
+          "audio_settings": {
+            "input_gain": 1.0,
+            "output_gain": 1.0
+          },
+          "lifecycle_settings": {
+            "model_on_exit": "keep",
+            "provider_on_exit": "keep"
+          },
+          "tools": [
+            "files.list",
+            "files.read",
+            "files.search",
+            "system.info",
+            "browser.navigate",
+            "browser.read",
+            "browser.close",
+            "clipboard.read",
+            "clipboard.write",
+            "app.open",
+            "process.run"
+          ],
+          "capability_authority_active": true,
+          "capability_authority_epoch": 0,
+          "runtime_instance_id": null,
+          "recovered_message_count": 0,
+          "conversation": {
+            "runtime_id": "identity-1",
+            "session_id": "s1-session",
+            "revision": 0,
+            "persistent": true,
+            "launch_policy": "resume",
+            "history": [],
+            "history_limited": false,
+            "incomplete_turns": [],
+            "retained": [
+              {
+                "session_id": "s1-session",
+                "message_count": 1,
+                "updated_at_ms": 0
+              }
+            ],
+            "draft": null
+          }
+        },
+        "session_id": "s1-session"
+      }
+    ]
+  },
+  {
+    "name": "failed",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 2,
+        "payload": {
+          "role": "user",
+          "text": "Synthetic first request",
+          "source": "text",
+          "command_id": "first"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-2",
+        "generation_id": "identity-3",
+        "cancellation_id": "identity-4"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 3,
+        "payload": {
+          "from": "IDLE",
+          "to": "THINKING",
+          "reason": "text_request"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-2",
+        "generation_id": "identity-3",
+        "cancellation_id": "identity-4"
+      },
+      {
+        "protocol": 1,
+        "type": "model.delta",
+        "monotonic_ms": 4,
+        "payload": {
+          "text": "Synthetic saved answer."
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-2",
+        "generation_id": "identity-3",
+        "cancellation_id": "identity-4"
+      },
+      {
+        "protocol": 1,
+        "type": "component.error",
+        "monotonic_ms": 5,
+        "payload": {
+          "component": "history",
+          "error": "Synthetic persistence refusal",
+          "outcome": "error",
+          "command_id": "first"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-2",
+        "generation_id": "identity-3",
+        "cancellation_id": "identity-4"
+      }
+    ]
+  },
+  {
+    "name": "recovered",
+    "events": [
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 6,
+        "payload": {
+          "role": "user",
+          "text": "Synthetic recovery",
+          "source": "text",
+          "command_id": "recovery"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 7,
+        "payload": {
+          "from": "IDLE",
+          "to": "THINKING",
+          "reason": "text_request"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "model.delta",
+        "monotonic_ms": 8,
+        "payload": {
+          "text": "Synthetic saved answer."
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "model.completed",
+        "monotonic_ms": 9,
+        "payload": {
+          "text": "Synthetic saved answer.",
+          "outcome": "completed"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "transcript.final",
+        "monotonic_ms": 10,
+        "payload": {
+          "role": "assistant",
+          "text": "Synthetic saved answer."
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.started",
+        "monotonic_ms": 11,
+        "payload": {
+          "enabled": true
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 12,
+        "payload": {
+          "from": "THINKING",
+          "to": "SPEAKING",
+          "reason": "tts_started"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 13,
+        "payload": {
+          "component": "synthesis",
+          "state": "healthy",
+          "reason": "ready"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 14,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 0,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 15,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 1,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 16,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 2,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 17,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 3,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 18,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 4,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.level",
+        "monotonic_ms": 19,
+        "payload": {
+          "envelope": 0.0,
+          "rms": 0.0,
+          "peak": 0.0,
+          "sequence": 5,
+          "duration_ms": 20.0,
+          "source": "playback_write"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "component.health",
+        "monotonic_ms": 20,
+        "payload": {
+          "component": "playback",
+          "state": "healthy",
+          "reason": "ready",
+          "retrying": false
+        },
+        "session_id": "s1-session"
+      },
+      {
+        "protocol": 1,
+        "type": "tts.completed",
+        "monotonic_ms": 21,
+        "payload": {
+          "spoken_text": "Synthetic saved answer."
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      },
+      {
+        "protocol": 1,
+        "type": "voice.state_changed",
+        "monotonic_ms": 22,
+        "payload": {
+          "from": "SPEAKING",
+          "to": "IDLE",
+          "reason": "tts_completed"
+        },
+        "session_id": "s1-session",
+        "turn_id": "identity-5",
+        "generation_id": "identity-6",
+        "cancellation_id": "identity-7"
+      }
+    ]
+  }
+]

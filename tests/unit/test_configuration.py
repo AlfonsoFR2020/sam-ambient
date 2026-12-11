@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -66,6 +67,42 @@ def test_missing_config_uses_safe_defaults_and_explicit_missing_fails(tmp_path):
         )
 
 
+def test_memory_settings_require_a_trusted_host_source(tmp_path):
+    project = tmp_path / "workspace"
+    destination = tmp_path / "private-destination"
+    config = project / "config/sam.toml"
+    digest = "a" * 64
+    options = (
+        f"[memory]\nbackup_directory = {json.dumps(str(destination))}\n"
+        '[memory.embedding]\nenabled = true\nendpoint = "http://127.0.0.1:11434/"\n'
+        f'model = "synthetic-embed:latest"\ndigest = "{digest}"\ndimensions = 8\n'
+    )
+    _write(config, options)
+    with pytest.raises(ConfigurationError, match="memory settings require user or explicit"):
+        load_settings(project_root=project, environment={})
+    memory = load_settings(project_root=project, explicit_path=config, environment={}).memory
+    assert memory.backup_directory == destination
+    assert memory.embedding is not None
+    assert memory.embedding.endpoint == "http://127.0.0.1:11434"
+    assert memory.embedding.model == "synthetic-embed:latest"
+    assert memory.embedding.digest == digest and memory.embedding.dimensions == 8
+
+
+@pytest.mark.parametrize(
+    ("settings", "error"),
+    [
+        ('[memory]\nbackup_directory = "relative"', "absolute"),
+        ('[memory.embedding]\nenabled = true\nendpoint = "http://example.test:11434"', "loopback"),
+        ('[memory.embedding]\nenabled = true\nendpoint = "http://127.0.0.1:11434"', "model"),
+    ],
+)
+def test_invalid_memory_configuration_fails_closed(tmp_path, settings, error):
+    config = tmp_path / "trusted.toml"
+    _write(config, settings)
+    with pytest.raises(ConfigurationError, match=error):
+        load_settings(project_root=tmp_path, explicit_path=config, environment={})
+
+
 def test_surface_flow_is_bounded_and_old_motion_preference_migrates(tmp_path):
     config = tmp_path / "settings.toml"
     _write(config, "[visual]\nmotion_intensity = 0.2\n")
@@ -91,7 +128,7 @@ def test_surface_flow_is_bounded_and_old_motion_preference_migrates(tmp_path):
         ("schema_version = 2", "unsupported schema_version"),
         ('[provider]\npreference = "cloud-magic"', "provider.preference"),
         ("[voice]\npreferred_languages = []", "non-empty array"),
-        ('[voice]\npreferred_languages = ["en-US"]', "language codes"),
+        ('[voice]\npreferred_languages = ["en-US-extra"]', "language codes"),
         ('[privacy]\nallow_cloud = "yes"', "must be a boolean"),
         ('[provider]\napi_key = "secret"', "provider.api_key"),
     ],
@@ -171,6 +208,23 @@ def test_explicit_stt_language_reaches_supervisor_core_and_cli_override(tmp_path
     assert args.stt_language == "en"
     with pytest.raises(ConfigurationError, match="stt_language"):
         load_settings(project_root=tmp_path, environment={"SAM_STT_LANGUAGE": "--unsafe"})
+
+
+@pytest.mark.parametrize("locale, expected", [("en-GB", "en"), ("es-ES", "es"), ("es_ES", "es")])
+def test_recognition_locale_normalizes_through_config_and_supervisor(
+    tmp_path, monkeypatch, locale, expected
+):
+    config = tmp_path / "config/sam.toml"
+    _write(
+        config, f'[voice]\nstt_language = "{locale}"\npreferred_languages = ["en-GB", "es-ES"]\n'
+    )
+    monkeypatch.chdir(tmp_path)
+    args = build_supervisor_parser().parse_args([])
+    configure_namespace(args, [], supervisor=True)
+    assert args.stt_language == expected
+    assert args.preferred_languages == ("en", "es")
+    command = _trusted_core_command(args, tmp_path)
+    assert command[command.index("--stt-language") + 1] == expected
 
 
 def test_visual_settings_are_typed_and_bounded(tmp_path):

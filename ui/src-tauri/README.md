@@ -1,5 +1,7 @@
 # Native host
 
+The published Windows source launcher and this development-native host have separate acceptance paths. Current distribution gates
+
 This Tauri 2 crate is a thin lifecycle and packaging shell. In development it
 starts `uv run --no-sync sam-supervisor --no-ui` from the environment prepared by
 the repository bootstrap; the React application continues to use

@@ -31,6 +31,15 @@ def select_voice(
     """Language first, then a deterministic installed persona; IDs stay opaque."""
     requested = language.lower().replace("_", "-")
     preferred = next((voice for voice in voices if voice.voice_id == configured), None)
+    missing = "; configured voice unavailable" if configured != "default" and not preferred else ""
+    if requested == "auto":
+        return VoiceSelection(
+            language,
+            preferred or default,
+            "automatic language undetermined; "
+            + ("configured voice" if preferred else "system default")
+            + missing,
+        )
     persona = preferred.gender if preferred else None
     if persona is None:
         # Prefer the installed gender with widest language coverage, instead of
@@ -53,6 +62,7 @@ def select_voice(
         selected = min(
             compatible,
             key=lambda voice: (
+                "-" in requested and voice.locale.lower().replace("_", "-") != requested,
                 voice.voice_id != configured,
                 persona is not None and voice.gender != persona,
                 voice.locale.lower().replace("_", "-") != requested,
@@ -70,10 +80,14 @@ def select_voice(
                 if selected.gender == persona
                 else "; preferred persona unavailable in language"
             )
-        return VoiceSelection(language, selected, reason)
+        if preferred and preferred not in compatible:
+            reason += "; configured voice has a different language"
+        return VoiceSelection(language, selected, reason + missing)
     for voice in voices:
         if voice.voice_id == configured:
             return VoiceSelection(
                 language, voice, "requested language unavailable; configured voice"
             )
-    return VoiceSelection(language, default, "requested language unavailable; system default")
+    return VoiceSelection(
+        language, default, "requested language unavailable; system default" + missing
+    )

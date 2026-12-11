@@ -18,8 +18,19 @@ stt_enabled = true
 stt_url = "http://127.0.0.1:8080"
 preferred_languages = ["en", "es"]
 stt_language = "auto" # Set "es" or "en" to force decoding; preferences above are auto fallback only
+# Unreleased V-B also accepts en-GB / es-ES / es_ES, normalized to primary codes.
+# Locales do not choose a regional acoustic model. Use primary codes with v0.2.5.
 tts_enabled = true
 tts_voice = "default"
+
+# Optional presentation settings belong in per-user or explicitly selected TOML.
+# [conversation]
+# reply_language = "auto"
+# response_style = "standard" # or "concise", "detailed"
+# tone = "neutral" # or "warm", "direct", "calm"
+# assistant_name = "" # Optional local conversational name. Product name stays Sam.
+# preferred_address = "" # Optional local form of address.
+# persona = "Use a calm, practical tone." # Local model context only.
 
 [audio]
 input_gain = 1.0 # Sam application gain; does not change the OS microphone level
@@ -45,6 +56,17 @@ surface_flow = 0.6 # Independent material transport; 0 pauses pigment, not body 
 audio_reactivity = 0.7
 particle_density = 0.6
 reduced_motion = "system" # system, on, off
+
+# Enable in user settings or an explicit --config file. Project configuration
+# cannot set backup destinations or embedding routes.
+# [memory]
+# backup_directory = "C:/Private/Sam Memory Backups" # Existing private directory outside the workspace.
+# [memory.embedding]
+# enabled = true # Refresh from Memory before semantic recall can begin.
+# endpoint = "http://127.0.0.1:11434"
+# model = "nomic-embed-text:latest"
+# digest = "<64 lowercase hex characters from the trusted local model inventory>"
+# dimensions = 768 # Set to the configured model's verified output dimension.
 
 # External MCP servers are optional local executors. This launch specification
 # is trusted configuration; models can neither alter it nor self-authorize calls.

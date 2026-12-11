@@ -1,5 +1,38 @@
 # Sam Orb visual direction
 
+**2026-10-22 V-C reconciliation:** [owner requirements](OWNER_REQUIREMENTS.md)
+retains VIS/SHELL/EXP/QUAL and eleven separate STYLE requests. Lava/richer rainbow,
+wireframe, smoke/cloud, fractal, painterly, synthwave, dark, gold, HAL-like and other
+identities remain future directions, with material variants distinguished from
+structural representations. Preserve the successful released palette by default.
+Radial-shell work remains P1 and may use a future isolated feature branch; no theme
+engine, geometry rewrite, renderer or graphical acceptance is added by V-C.
+
+**2026-10-22 V-B scope:** the renderer, released living-pigment direction and
+compiled visual assets are unchanged. Public architecture SVGs are explanatory
+documentation, not new Orb evidence. Future topology work may be considered in a
+separately scoped, evidence-led assignment toward the owner's radial-shell/sector
+direction; V-B neither prohibits it categorically nor performs a speculative rewrite.
+
+**2026-10-21 owner direction / IV-C:** evolving colourful swirls were attractive
+and must be preserved. Peels remained questionable, especially inward curls; the
+preferred reference is radial shells cropped by radial sectors, rather than straps
+or an opened casing. HQ4 subsequently confirms Start Sam served unchanged v0.2.5
+in that beta. These observations concern the release, not acceptance/rejection of IV-B.
+[IV-C](RESPONSIVE_PRESENCE_IVC.md) adds truthful sustained preparation/turn/delivery
+expression and quieter controls, without another topology or particle redesign.
+Particles' dirty appearance and promising reflections remain observations for a
+later authorized comparison. [IV-D](INTEGRATION_VALIDATION_IVD.md) integrates compiled
+assets and broader deterministic proof; no new rendered aesthetic success is claimed.
+
+**2026-10-21 experimental source:** [Visual Identity IV-B](VISUAL_IDENTITY_IV.md)
+implements the provisional connected-parent-skin direction: three unequal irregular
+openings, substantial resting coating and local curling collars. It supersedes
+the released WebGL six-sheet representation in current source and IV-D compiled assets. Palette,
+independent life and authority remain; rendering/cost and connected-skin
+character are unverified. The original board is still missing; no artistic
+acceptance is implied by choosing a source representation.
+
 Status: **artistic and systems direction for continuing visual stages**, not a
 description of all current renderer behavior. [Visual Engine v1](VISUAL_ENGINE_V1.md)
 defines today's renderer, data, interaction, accessibility and performance contract;
@@ -23,6 +56,16 @@ replaces fixed warm allocation with three locally evolving composed color banks,
 while preserving broad field structure, quiet lifted film and independent transport.
 Core-confirmed provider preparation has its own restrained light/posture vocabulary,
 separate from inference Thinking. These changes have headless evidence, not human acceptance.
+
+**HQ4 continuity (2026-10-15, released v0.2.5):** the detailed
+current source map and connected-film assignment
+separate implemented sheets/material/palette from the owner's still-open artistic
+intent. A connected peeling film, rather than wrapping bands, is the next proposed
+reference-led objective. The original concept board remains unrecovered. Historical
+design stages and dome/four-draw/fixed-palette examples below are not the current
+implementation where superseded by the amendments above. Future replaceable smoke/
+cloud, fractal, paint, synthwave, HAL-like, dark-sphere and gold identities are owner
+intent retained for later design, not a theme engine to implement in this pass.
 
 ## A living object
 

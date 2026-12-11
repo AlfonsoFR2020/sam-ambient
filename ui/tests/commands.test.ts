@@ -33,12 +33,19 @@ describe("control command protocol", () => {
       payload: { recognition_language: "auto" },
     });
     expect(ready.recognitionLanguage).toBe("auto");
-    const applied = reduceProtocolEvent(ready, {
-      protocol: 1,
-      type: "control.acknowledged",
-      monotonic_ms: 2,
-      payload: { recognition_language: "es" },
-    });
+    const applied = reduceProtocolEvent(
+      { ...ready, pendingCommandIds: ["command-1"] },
+      {
+        protocol: 1,
+        type: "control.acknowledged",
+        monotonic_ms: 2,
+        payload: {
+          command_id: "command-1",
+          command_type: command?.type,
+          recognition_language: "es",
+        },
+      },
+    );
     expect(applied.recognitionLanguage).toBe("es");
   });
   it("keeps speech-input retry visible after an unrelated diagnostic replaces its reason", () => {

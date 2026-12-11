@@ -17,8 +17,12 @@ export const SURFACE_FLOW = Object.freeze({
   pointerEaseSeconds: 0.14,
   releaseEaseSeconds: 0.8,
 });
+const STRONG_FLOW_TRAVEL_HEADROOM = 0.85;
+const STRONG_FLOW_SHEAR_GAIN = 1.4;
 const PALETTE_EVOLUTION_RATE = 0.027;
 const PALETTE_CONTRAST_RATE = 0.016;
+// Independent cycles, in seconds at unit motion rate.
+const MORPHOLOGY_PERIODS = [10.2, 13.2, 16.2] as const;
 
 export interface StateTarget {
   readonly radius: number;
@@ -135,6 +139,7 @@ export interface MotionFrame {
   paletteBalance: number;
   paletteContrast: number;
   peelTravel: number;
+  morphologyPhases: readonly [number, number, number];
   peelLift: number;
   peelWidth: number;
   peelEmission: number;
@@ -177,11 +182,11 @@ const wrap = (value: number): number => {
 };
 
 /** Preserve the established 0.6 default while giving the upper control range useful headroom. */
-export const motionRateScale = (setting: number): number => {
+export const motionRateScale = (setting: number, headroom = 1.2): number => {
   const value = clamp(setting, 0, 1);
   if (value <= 0.6) return value;
   const upper = (value - 0.6) / 0.4;
-  return value + 0.8 * upper * upper;
+  return value + headroom * upper * upper;
 };
 
 const live = (
@@ -229,6 +234,9 @@ export class MotionEvaluator {
   private providerExplore = 0;
   private providerLoading = 0;
   private providerSettling = 0;
+  private presenceInitialized = false;
+  private formation = 1;
+  private presenceScale = 1;
   private providerReady = 0;
   private providerPhase?: string;
   private working = 0;
@@ -241,6 +249,7 @@ export class MotionEvaluator {
   private particlePhase: number;
   private particleDriftPhase: number;
   private peelTravel: number;
+  private readonly morphologyPhases: [number, number, number];
   private fieldPhase1: number;
   private fieldPhase2: number;
   private fieldTwistPhase1: number;
@@ -261,6 +270,11 @@ export class MotionEvaluator {
     this.particlePhase = wrap(phase * 3.13);
     this.particleDriftPhase = wrap(phase * 1.37 + 0.7);
     this.peelTravel = wrap(phase * 0.41);
+    this.morphologyPhases = [
+      wrap(phase * 0.61 + TWO_PI * 0.2),
+      wrap(phase * 1.13 + TWO_PI * 0.47),
+      wrap(phase * 1.67 + TWO_PI * 0.74),
+    ];
     this.fieldPhase1 = wrap(phase * 0.83);
     this.fieldPhase2 = wrap(phase * 1.37);
     // The default seed is small; offsets keep shear active from the first frame.
@@ -291,6 +305,7 @@ export class MotionEvaluator {
       paletteBalance: 0.68 + 0.07 * Math.sin(this.palettePhase),
       paletteContrast: 1 + 0.14 * Math.sin(this.paletteContrastPhase),
       peelTravel: this.peelTravel,
+      morphologyPhases: this.morphologyPhases,
       peelLift: 0.002,
       peelWidth: 1,
       peelEmission: 0.45,
@@ -360,6 +375,26 @@ export class MotionEvaluator {
     const dt = Math.min(MAX_FRAME_DELTA_SECONDS, rawDt);
     this.lastMs = safeNow;
     const reduced = reducedMotion;
+    const presencePhase = input.interaction.presence?.phase;
+    if (!this.presenceInitialized && presencePhase) {
+      this.presenceInitialized = true;
+      this.formation = !reduced && presencePhase === "starting" ? 0.48 : 1;
+    }
+    this.formation = reduced ? 1 : Math.min(1, this.formation + dt / 0.9);
+    const presenceTarget =
+      presencePhase === "departing" || presencePhase === "retiring"
+        ? 0.5
+        : presencePhase === "unloaded"
+          ? 0.83
+          : presencePhase === "loading" || presencePhase === "unloading"
+            ? 0.92
+            : presencePhase === "failed" || presencePhase === "reconnecting"
+              ? 0.9
+              : 1;
+    // A posture transition, independent of audio gain and all material clocks.
+    this.presenceScale = reduced
+      ? presenceTarget
+      : blend(this.presenceScale, presenceTarget, dt, 0.22);
     const stationary =
       input.interaction.availability === "starting" ||
       input.interaction.availability === "reconnecting" ||
@@ -386,7 +421,11 @@ export class MotionEvaluator {
       ? 0
       : blend(
           this.providerLoading,
-          providerPhase === "loading" || providerPhase === "switching" ? 1 : 0,
+          providerPhase === "loading" || providerPhase === "switching"
+            ? 1
+            : presencePhase === "preparing_speech"
+              ? 0.45
+              : 0,
           dt,
           0.35,
         );
@@ -522,20 +561,28 @@ export class MotionEvaluator {
       ? 0
       : input.interaction.foreground === "thinking"
         ? 1
-        : input.interaction.foreground === "transcribing"
-          ? 0.6
-          : input.interaction.reasoning
-            ? 0.025
-            : 0;
+        : presencePhase === "preparing_speech"
+          ? 0.4
+          : input.interaction.foreground === "transcribing"
+            ? 0.6
+            : input.interaction.reasoning
+              ? 0.025
+              : 0;
     this.working = stationary ? 0 : blend(this.working, workTarget, dt, 0.2);
     const receptiveTarget = !stationary && input.interaction.listening ? 1 : 0;
     this.receptive = spatiallyFrozen
       ? receptiveTarget
       : blend(this.receptive, receptiveTarget, dt, 0.18);
     const motion = spatiallyFrozen ? 0 : motionRateScale(settings.motionIntensity);
+    // The opt-in profile increases transport and the relative speed of the
+    // local folds. Keep phase accumulators continuous when switching profiles.
+    const travelGain = settings.strongSurfaceFlow
+      ? 1 + STRONG_FLOW_TRAVEL_HEADROOM * clamp(settings.surfaceFlow, 0, 1)
+      : 1;
     const flow = spatiallyFrozen
       ? 0
-      : motionRateScale(settings.surfaceFlow) *
+      : motionRateScale(settings.surfaceFlow, 1.6) *
+        travelGain *
         (1 + 0.3 * this.working + 0.15 * this.providerLoading);
     const flowTarget = this.pointerHolding ? SURFACE_FLOW.pointerRate : 1;
     const flowTau = this.pointerHolding
@@ -547,10 +594,12 @@ export class MotionEvaluator {
     this.surfaceFlowGate += (flowTarget - this.surfaceFlowGate) * flowResponse;
     const surfaceFlowRate = flow * this.surfaceFlowGate;
     if (dt > 0 && flow > 0) {
+      const shearDelta =
+        surfaceFlowDelta * (settings.strongSurfaceFlow ? STRONG_FLOW_SHEAR_GAIN : 1);
       this.fieldPhase1 = wrap(this.fieldPhase1 + SURFACE_FLOW.phaseA * surfaceFlowDelta);
       this.fieldPhase2 = wrap(this.fieldPhase2 + SURFACE_FLOW.phaseB * surfaceFlowDelta);
-      this.fieldTwistPhase1 = wrap(this.fieldTwistPhase1 + SURFACE_FLOW.shearA * surfaceFlowDelta);
-      this.fieldTwistPhase2 = wrap(this.fieldTwistPhase2 + SURFACE_FLOW.shearB * surfaceFlowDelta);
+      this.fieldTwistPhase1 = wrap(this.fieldTwistPhase1 + SURFACE_FLOW.shearA * shearDelta);
+      this.fieldTwistPhase2 = wrap(this.fieldTwistPhase2 + SURFACE_FLOW.shearB * shearDelta);
     }
     if (dt > 0 && motion > 0) {
       const speedInfluence = 1 + Math.min(0.35, this.envelope * 0.3);
@@ -572,6 +621,11 @@ export class MotionEvaluator {
       this.peelTravel = wrap(
         this.peelTravel + MEMBRANE_FLEX_RATE * this.drift * holding * speedInfluence * motion * dt,
       );
+      for (let i = 0; i < MORPHOLOGY_PERIODS.length; i++) {
+        this.morphologyPhases[i] = wrap(
+          this.morphologyPhases[i] + (TWO_PI * motion * dt) / MORPHOLOGY_PERIODS[i],
+        );
+      }
     }
 
     const listeningOpening = input.interaction.listening
@@ -599,11 +653,14 @@ export class MotionEvaluator {
     const contraction = this.interruption * 0.018;
 
     this.frame.foreground = input.interaction.foreground;
-    this.frame.radius = clamp(
-      this.radius + breath + outputPulse * 0.14 - inputPresence * 0.035 - contraction,
-      0.92,
-      1.18,
-    );
+    this.frame.radius =
+      clamp(
+        this.radius + breath + outputPulse * 0.14 - inputPresence * 0.035 - contraction,
+        0.92,
+        1.18,
+      ) *
+      this.formation *
+      this.presenceScale;
     const availabilityScale =
       input.interaction.availability === "stopped" ? 0.45 : stationary ? 0.65 : 1;
     const desiredGlow = clamp(

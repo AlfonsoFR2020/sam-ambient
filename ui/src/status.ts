@@ -1,3 +1,4 @@
+import { presencePresentation } from "./presence";
 import type { UiState } from "./protocol/types";
 
 export interface StatusPresentation {
@@ -16,6 +17,12 @@ const unavailable = (value: string | undefined): boolean => {
 
 export const friendlyStartupReason = (reason: string | undefined): string | undefined => {
   if (!reason) return undefined;
+  if (/LM Studio CLI reports the daemon is stopped/i.test(reason))
+    return "The LM Studio daemon is stopped. Start the local server and rescan.";
+  if (/LM Studio CLI did not confirm installation readiness/i.test(reason))
+    return "Sam could not confirm the LM Studio CLI. Check the local server or endpoint.";
+  if (/Check the configured endpoint and local server setting/i.test(reason))
+    return "The configured local endpoint is unavailable. Check its server and port.";
   if (/model unloaded/i.test(reason))
     return "Model is unloaded. Load the selected model when you’re ready.";
   if (/inventory.*temporarily unavailable|waiting for.*model inventory/i.test(reason))
@@ -36,8 +43,45 @@ export const friendlyStartupReason = (reason: string | undefined): string | unde
   return "Local setup needs attention. Check details or rescan.";
 };
 
+export const hasCurrentRuntimeSnapshot = (state: UiState): boolean =>
+  state.connection === "connected" &&
+  Boolean(state.sessionId) &&
+  state.providerDiscovery.status !== "stale";
+
+export function startupCardVisible(
+  state: UiState,
+  returningWindow: boolean,
+  dismissed: boolean,
+  chooseModel: boolean,
+): boolean {
+  if (state.applicationStopped) return false;
+  if (chooseModel) return true;
+  if (dismissed || state.startupLifecycle === "dismissed") return false;
+  if (!returningWindow) {
+    return !(
+      hasCurrentRuntimeSnapshot(state) &&
+      state.model &&
+      state.providerDiscovery.status === "idle"
+    );
+  }
+  return (
+    hasCurrentRuntimeSnapshot(state) &&
+    (state.providerDiscovery.status === "failed" ||
+      state.startupLifecycle === "waiting_for_model_choice" ||
+      state.startupLifecycle === "blocked")
+  );
+}
+
+export function connectionPresentation(state: UiState): string {
+  if (state.connection === "offline") return "Core disconnected";
+  if (state.connection !== "connected") return "Connecting to core";
+  if (!hasCurrentRuntimeSnapshot(state)) return "Core connected · awaiting session confirmation";
+  return "Local session confirmed";
+}
+
 export function statusPresentation(state: UiState): StatusPresentation {
-  if (state.applicationStopped) return { label: "Stopped", limitations: [] };
+  if (state.applicationStopped) return { label: "Shutdown requested", limitations: [] };
+  if (state.pendingShutdownId) return { label: "Requesting shutdown", limitations: [] };
   if (state.connection !== "connected" || state.providerDiscovery.status === "stale") {
     return {
       label: state.sessionId ? "Reconnecting" : "Starting Sam",
@@ -80,6 +124,12 @@ export function statusPresentation(state: UiState): StatusPresentation {
     };
   }
   const limitations: string[] = [];
+  if (state.model && state.providerDiscovery.status === "failed") {
+    limitations.push(
+      friendlyStartupReason(state.providerDiscovery.reason) ??
+        "The local model check failed. The previous selection is retained. Rescan in Controls.",
+    );
+  }
   if (!state.model) {
     const modelNotice =
       state.startupLifecycle === "loading_model"
@@ -96,7 +146,23 @@ export function statusPresentation(state: UiState): StatusPresentation {
     limitations.push("Voice input is unavailable; text input remains available.");
   if (state.ttsBackend && unavailable(state.ttsBackend))
     limitations.push("Spoken output is unavailable; responses remain readable.");
+  const presence = presencePresentation(state);
   return {
+    label: [
+      "submitting",
+      "submitted",
+      "thinking",
+      "responding",
+      "preparing_speech",
+      "speaking",
+      "discovering",
+      "loading",
+      "unloading",
+      "unloaded",
+      "failed",
+    ].includes(presence.phase)
+      ? presence.label
+      : undefined,
     notice: limitations[0],
     limitations,
   };

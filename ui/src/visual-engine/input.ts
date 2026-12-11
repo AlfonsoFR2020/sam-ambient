@@ -1,3 +1,4 @@
+import { presencePresentation } from "../presence";
 import type { ConversationalState, UiState } from "../protocol/types";
 import { providerPresentation } from "../provider-lifecycle";
 import type { AudioFeatures, VisualForeground, VisualInputV1, VisualInteraction } from "./types";
@@ -32,7 +33,8 @@ const interactionFrom = (state: UiState, interruptSerial: number): VisualInterac
       state.conversationalState === "INTERRUPTION_CANDIDATE");
   const speaking =
     state.ttsOutputEnabled &&
-    (state.conversationalState === "SPEAKING" ||
+    ((!!state.playbackGenerationId && state.playbackGenerationId === state.generationId) ||
+      state.conversationalState === "SPEAKING" ||
       tentativeDuplex ||
       (state.conversationalState === "RECOVERING" &&
         state.priorConversationalState === "SPEAKING"));
@@ -46,9 +48,14 @@ const interactionFrom = (state: UiState, interruptSerial: number): VisualInterac
           ? "degraded"
           : "ready";
   const toolType = state.latestToolActivity?.eventType;
+  const presence = presencePresentation(state);
+  const committedWork = presence.phase === "submitted" || presence.phase === "responding";
   return {
+    presence: { phase: presence.phase, key: presence.key },
     providerLifecycle: (({ phase, key }) => ({ phase, key }))(providerPresentation(state)),
-    foreground: foreground(state.conversationalState, state.priorConversationalState),
+    foreground: committedWork
+      ? "thinking"
+      : foreground(state.conversationalState, state.priorConversationalState),
     listening,
     speaking,
     floor: listening && speaking ? "shared" : speaking ? "sam" : listening ? "user" : "none",
@@ -133,6 +140,8 @@ export class VisualInputAdapter {
     const voiceStamp = state.lastMonotonicByType["voice.level"];
     const inputRetiredAt = state.lastMonotonicByType["stt.cancelled"];
     const inputRetired =
+      state.connection !== "connected" ||
+      state.applicationStopped ||
       !state.microphoneEnabled ||
       state.voiceInputHealth?.status === "degraded" ||
       state.sttHealth?.status === "degraded" ||
@@ -166,6 +175,7 @@ export class VisualInputAdapter {
     );
     if (
       confirmedStop ||
+      state.connection !== "connected" ||
       !state.ttsOutputEnabled ||
       (outputStamp !== undefined && outputRetiredAt >= outputStamp)
     ) {
@@ -177,7 +187,7 @@ export class VisualInputAdapter {
       if (envelope !== undefined) this.output = { receivedMs: now, envelope };
     }
 
-    const finalInteraction = interactionFrom(state, this.interruptSerial);
+    const finalInteraction = { ...interaction, interruptSerial: this.interruptSerial };
     this.current = {
       version: 1,
       streamKey: this.streamKey,

@@ -1,5 +1,117 @@
 # Architecture
 
+## Current private architecture
+
+### v0.3.0 release boundaries
+
+The owner presentation can inspect durable History and review bounded local
+recommendations through authenticated routes. The model receives selected
+observations as data. Each proposed operation passes through separate owner
+authority. An incomplete provider stream cannot close a turn successfully.
+Schema-3 recovery keeps old and migrated Memory snapshots separate.
+
+The architecture diagrams show the shared trust boundaries and an earlier
+conversation lifecycle. Consult the current text for later reviewed Memory,
+recommendation and recovery flows.
+
+- **S40 owner state.** Personal instructions reuse the revision-checked persona preference and captured local-only presentation context. Semantic refresh stays behind the owner broker and only appears when the host injects a local adapter with a stable identity. A refresh builds a scoped candidate in memory and publishes it only after checking owner authority, model identity and record revisions. Read-only Memory listing never starts embedding. Console retains selected excerpts until the matching user turn commits, so a failed submission keeps its intended context available for review. S40 handoff
+
+- **S30 workspace context.** Opt-in `workspace.propose` validates structured local-model suggestions without invoking a workspace handler. Owner follow-ups use the same capability broker. A separately selected read excerpt is single-use, bounded, untrusted and locked to the same local route, owner connection, session and authority epoch. Attached requests advertise and invoke no tools. A small committed-turn marker keeps the entire attached turn out of automatic prompt history, including after restart. The ordinary answer remains in History. When rolling back to code predating the marker, use a separate disposable profile for inference. S30 handoff
+- **Conversation and storage.** Each admitted turn owns its route, exact model alias and captured presentation preferences through delivery. Typed recovery retires stale generations. A committed assistant answer survives cancelled speech. SQLite stores committed user and assistant messages once per session, turn and role. Operational settings and saved history are separate from reviewed Memory. S24C/S25 · S25D–G
+- **Discovery and profiles.** A listening service, responding HTTP endpoint, initialized slot and available exact alias are separate facts. A configured loopback LM Studio endpoint can be checked independently of the CLI. Saved profiles retain the local identity and an endpoint fingerprint, verify read-only inventory before adoption and need explicit activation after restart. Existing generations retain their route. S25D–G · S27
+- **Multilingual delivery.** Recognition language, reply locale and preferred voice are separate. An authenticated idle voice refresh can retain the last confirmed inventory as stale. A marked Windows pre-synthesis selection failure can refresh and retry once with a different compatible voice. Published voice status follows successful synthesis. S27
+- **Memory.** Owner review, scope and trust govern retrieval. Bilingual lexical ranking and deduplication select whole records inside the 4,800-character serialized context ceiling. The runtime retains bounded IDs and exact revisions for committed local responses. A fresh History read shows available revisions and hides corrected or deleted references. The attribution cache expires with the process. S27 recall · S28 attribution
+- **Recommendations and recovery.** An explicitly requested Console recommendation sends bounded current excerpts to the selected local model without tools, and returns validated inspection suggestions for individual review. Schema 3 Memory relationships bind reviewed same-scope revisions and annotate recall when the owner marks a possible conflict unresolved. The private runtime database stores the latest backup receipt separately from the Memory snapshot. S45 handoff
+- **Agency.** Owner proof and authority epochs govern admission. Workspace operations anchor root and file identity, reject path escapes and bound output and work. A plan uses a completed search observation and individually submitted metadata or line reads. Cancellation and changed identity stop unresolved steps. Windows suspended Job assignment and bounded pipe retirement were verified for trusted fixtures. The Job Object contains processes. Filesystem confinement is enforced separately, so live Console Git remains disabled. S26 containment · S28 plans
+- **Rendering and build.** Ordinary Living Surface is the default. Optional previews share bounded body/film deformation, independent travelling relief and High-tier atmosphere. Seamed films holds a flank near the displaced surface and changes the visible lobe trajectory. Canonical provenance identifies normalized build inputs and emitted assets. The verified private frontend and locally built selective public frontend have independent artifact identities. See [current state](STATE.md) for the applicable checkpoints. S39 handoff · Visual acceptance · S26 historical provenance
+
+## Earlier architectural checkpoints
+
+The S22 optional Living Surface previews feed a bounded six-lobe field to the existing body and peel programs. One seeded sample follows existing motion clocks. Workspace status follows the authenticated snapshot, Memory pages follow admitted replies, and native llama.cpp acceptance readiness remains separate from Sam's generic provider adapter. See S22 source and validation gates.
+
+
+S21 reuses the reference body deformation in experimental longitudinal membrane charts. Their workspace controls are session-only. The mixed High variant uses two depth-tested, depth-write-disabled sheets below lofted membrane geometry. The PortAudio boundary now retires cancel wakeups at stream teardown and retains ownership until the close worker returns. S21 handoff.
+
+The S20 desktop uses one workspace stage for the Orb and one operational panel. The mounted composer, authoritative committed history and owner capabilities retain separate lifecycles. The Console copy action projects bounded status fields. Memory refreshes are retired with their panel or owner authority. Experimental peel tuning is window-local. Its High mixed atmospheric pass reuses the connected geometry and cannot write depth. S20 implementation and evidence.
+
+S16 uses private owner command replies and revisioned operational SQLite for presentation settings. TOML pins win per field. The speech queue admits long completed replies a single safe segment at a time and updates its echo reference at the first accepted write.
+
+S15 adds a bounded owner TOML presentation layer below trusted policy. Durable replies are separate from speech text, and the delivery ledger uses the prepared text at the first-write echo boundary. Reply locale is independent of recognition and prior turns.
+
+S14 separates a successful durable append from its subsequent presentation refresh. Existing event and cancellation ownership supply response and playback outcomes. The bounded desktop detail and operational log retain correlation without copying transcript bodies. See the lifecycle matrix.
+
+S17 snapshots effective presentation preferences at typed and recognized generation admission. STT configuration refusal and unready health are separate from owner connection or typed model readiness. The startup status exposes fixed summaries while the existing local doctor can inspect requested asset paths.
+
+S13 checks capture permission again after awaiting generation retirement. Whisper tracks an explicit-language fallback hint separately from confirmed detection. The persistent composer shares the existing session fence and command admission.
+
+S12 distinguishes the supervisor-selected UI origin and bridge port from the default ports. Exact loopback origin admission and private mutual owner proof remain separate. Model requests carry admitted input modality as runtime context. Interruption screening takes its text reference from chunks whose playback started, retaining the reference for late recognition of that generation.
+
+
+The [system infographic](diagrams/sam-system-architecture.svg) is a historical
+V-B trust-boundary overview, not a complete current release diagram. The local
+S8 candidate preserves those boundaries:
+S1 saves assistant text before completion; S7 routes bounded committed-history
+reads through the authenticated dispatcher/store and private requester reply,
+never the shared event broadcaster. Signed keyset cursors bind session/revision;
+inspection does not activate a session, mutate Memory or retire a draft.
+The graphic does not enumerate these query/reply/cursor checks, internal material
+selectors or C5 quarantine details. [Diagram scope](diagrams/README.md) records
+those omissions; no new SVG rendering or visual inspection is claimed.
+
+Isolated CONV-07 adds an explicit constructor-only
+`IncrementalOptions` injection. Default runtime callers retain whole-answer TTS.
+After authoritative completion/history retention, the candidate partitions the
+existing speech projection, serializes TTS through a bounded two-chunk/four-item
+pipeline and feeds one output call for the generation. Source/accepted sequences
+and metering remain continuous; only final observed PCM acceptance plus successful
+output drain complete delivery. Partial failure preserves text and never replays.
+One retirement slot quarantines noncooperative synthesis; typed recovery remains.
+No settings migration, frontend/provider/tool/Memory/recognition policy or new
+dependency is involved. Synthetic timing is not acoustic/physical acceptance.
+
+Unreleased V-E [conversation sessions](CONVERSATION_SESSIONS.md) use runtime-owned
+authenticated New/Resume/launch-policy operations, an additive operational registry
+and transactional persisted revisions. Private ready/change snapshots restore saved
+history and current drafts; UI/socket/runtime/session/generation identities remain
+separate. Switching blocks active work and retains old committed text. Existing
+per-turn model routing, context/cloud limits and reviewed Memory authority remain.
+
+Unreleased V-D [keyboard PTT](KEYBOARD_PTT.md) adds an explicit persisted input
+mode and authenticated, session/gesture-correlated hold/release/cancel controls.
+It reuses the single capture/STT path and TurnManager; presentation cannot commit
+recognition or authorize capture while muted. Capture is blocked during responses.
+
+The [system / trust-boundary diagram](diagrams/sam-system-architecture.svg) shows
+presentation, core authority, external services and private persistence. The
+[development conversation lifecycle](diagrams/sam-conversation-lifecycle.svg)
+separates provisional recognition, core commitment, completed text and optional
+delivery. [Editable sources and conventions](diagrams/README.md) preserve that
+distinction; file-only vector checks are not rendered layout acceptance.
+
+**2026-10-21 experimental source amendment:** [Visual Identity IV-B](VISUAL_IDENTITY_IV.md)
+replaces the six independent WebGL sheets described in the released baseline below
+with one indexed cube-sphere parent skin and three irregular openings. Six welded
+charts are draw partitions of one connected domain. Immutable setup geometry,
+shared body displacement/field, existing membrane clock and full-surface sampled
+normals drive C1 lifting collars. High contact follows those actual openings.
+Physical tier clearance, opaque resting skin/soft rims, nine/nine/ten draws and
+High opaque-interior priming are provisional optics; Canvas/static and all input,
+policy, lifecycle and governor owners stay unchanged. No new pipeline/dependency.
+IV-C focused source tests pass; shader/GPU evidence and visual acceptance remain open.
+
+[Responsive Presence IV-C](RESPONSIVE_PRESENCE_IVC.md) projects admitted provider,
+turn and delivery facts into bounded presentation phases. It adds no authority.
+Typed send/commit/inference/response/speech preparation remain distinct. Compact
+startup/unload/retirement poses reuse existing geometry; reduced motion, hidden
+suspension and governor ownership persist. Playback observation follows bounded
+accepted writes and separate delivery identity; text completion is not audio drain.
+Only Sam-owned browser profiles get a local translation preference; the private
+asset/proof bootstrap and sandbox remain. [IV-D](INTEGRATION_VALIDATION_IVD.md) now
+builds these sources through the canonical frontend script into ordinary-launch
+static assets, adding content fingerprints/Vite entry manifest without changing
+private resolution. A setup-only resource ledger handles partial shader/uniform/
+buffer failure and idempotent disposal. Deterministic tests pass; GPU proof is open.
+
 Core startup snapshots distinguish configured/pending route identity from an
 available current route: an explicit unavailable reason suppresses current model
 and provider until confirmed discovery succeeds. Operational runtime and supervisor
@@ -125,6 +237,12 @@ available. Rescan changes availability for future
 turns but never silently replaces the model already chosen for an active
 generation. The UI disables new text submission when no model is active.
 
+V-A validates session identity before any client timer/action side effects.
+Same-session correlation retires command bookkeeping even when an older event
+cannot change conversation display. Commitment, rejection and precommit terminal
+events clear only their matching typed wait; ACK alone does not prove commitment.
+New local typed submission takes precedence over old speech/error presence.
+
 On supersession, `SamRuntime` captures the predecessor's generation, turn,
 cancellation, terminal, delivery and command identities. It cancels the token
 and running task, retires the model terminal and queued speech, then admits the
@@ -139,6 +257,30 @@ ignores cancellation may still have a detached request until it returns. The
 HTTP transport itself binds token cancellation to the request task and closes
 its response stream on unwind. Generation and speech-delivery completion remain
 separate so interrupted playback does not delete committed assistant text.
+
+Explicit model cancellation uses the same captured-owner retirement as
+supersession. It publishes at most one model terminal and releases active
+ownership before acknowledging Stop, without joining a noncooperative adapter.
+`TurnManager.on_model_cancelled` returns matching active inference to IDLE and
+disposes its provisional interruption candidate. The typed response monitor
+waits for logical `response_done`, including capture-error cleanup. Stop speaking
+still targets delivery alone. Late inventory/health results recheck cancellation
+before installing a model or dispatching inference.
+
+Delivery retirement also covers the asynchronous gap after completed model text
+and before the first TTS event/playback ID. Stop speaking can retire that completed
+response's delivery owner, but cannot cancel live inference. A correlated
+`tts.cancelled` preserves the completed model terminal/text and settles pending
+delivery to IDLE; canceled work rechecks its token before beginning TTS. Repeated
+Stop cannot emit another delivery terminal or relaunch synthesis after late unwind.
+
+Rescan/owner-disconnect cancellation waits at most 250 ms for the previous model
+operation. A noncooperative task remains tracked and serialized; no replacement
+external operation starts while it is retiring. Its old epoch cannot activate a
+route or publish a late failure over a new operation. Report failed/retiring,
+retain the selected identity, and require a fresh Rescan before asserting Active.
+Completion callbacks are registered once per operation and cannot clear a newer
+scan. This is a cancellation grace, not a longer provider/model timeout or retry.
 
 Capture endpoint waits are owned by `TurnManager`/`VoiceInputPipeline`, including
 the bounded candidate-duration path. Provider adapters own model stream and
@@ -361,20 +503,21 @@ still require physical integration validation.
 The audio producer/consumer boundary is deliberately pull-based. One
 `SoundDeviceCapture.frames` iterator reads a fixed 20 ms PortAudio block only
 after `VoiceInputPipeline` has finished processing/pushing the preceding block.
-Its 10-frame pre-roll is a bounded 200 ms deque; older pre-roll frames are
+Its pre-roll is a duration/timestamp-bounded 200 ms deque (64-frame cap; normally
+ten 20 ms frames). Older pre-roll frames are
 discarded only before a speech candidate opens. Once STT opens, each frame is
 awaited at `push_audio`, so a slow STT consumer stalls capture rather than
 growing a Python frame queue. Real-time PortAudio input may then overflow; the
 adapter raises `AudioInputOverflow` and aborts that utterance, never silently
 submits discontinuous speech. The whisper.cpp adapter copies PCM into one
-per-stream bytearray capped at 120 seconds, clears it on successful finalization
-or cancellation, and caps the HTTP result. This adapter does not stream partial
+per-stream bytearray capped at 120 seconds, clears it after WAV encoding and on
+all terminal paths, and caps the HTTP result. This adapter does not stream partial
 STT results yet. `AudioFrame` holds immutable bytes copied from the input
 stream; gain creates a new frame except at unity.
 
 System TTS currently synthesizes one bounded WAV (32 MiB maximum) before
 yielding immutable PCM frames; it is not a live streaming synthesizer. The
-runtime meters and scales one yielded frame at a time, and playback awaits each
+runtime scales one yielded frame at a time, and playback awaits each
 PortAudio write before requesting the next. There is no PCM-frame queue between
 synthesis and playback. Playback failure or cancellation now explicitly closes
 the metering iterator and nested TTS iterator, releasing any retained WAV/PCM
@@ -388,11 +531,16 @@ coalesces/drops lossy audio level events, and backpressures durable events.
 
 For visual reactivity, the capture pipeline and barge-in monitor measure input
 RMS/peak (and VAD probability) from gained PCM as `voice.level`. The runtime
-measures output RMS/peak from volume-scaled PCM immediately before handing it
-to playback as `tts.level`; it is scheduled output, not proof of sound emitted
-by a physical speaker. These are source-specific protocol events, not a new
+measures output RMS/peak from volume-scaled PCM after the blocking output write
+accepts each at-most-20-ms block (`tts.level`, source `playback_write`). No
+synthesis-only sample can light the Orb. This observes device submission, not
+sound emitted by a physical speaker; PortAudio/device buffering remains a timing
+uncertainty. Delivery completion waits for `stream.stop()` to drain. A trusted
+optional observer failure cannot abort speech; cancellation/retired identities
+reject late observations. These are source-specific protocol events, not a new
 semantic or shader channel. The frontend reducer rejects stale turn/generation
-events; `VisualInputAdapter` carries separate input/output samples, retires
+events and retains a separate playback generation through tentative input and
+model completion; `VisualInputAdapter` carries separate input/output samples, retires
 them on cancellation/failure, and expires them after missing updates or a long
 suspension. It owns freshness, while `AmbientReactivity` owns the visual
 attack/release and bounded modulation. No audio-side visual smoothing was added.
@@ -409,6 +557,17 @@ turn ID and STT stream. The whisper.cpp stream checks its original token and
 context cancellation ID, stops accepting frames after finalization, bounds its
 audio buffer and cancels the HTTP task on token cancellation. Retired candidate
 finals are checked against current turn/candidate identity before publication.
+
+V-B seals a recognition stream before its first finalize await. Concurrent
+finalizers and writes after sealing are rejected without additional worker tasks
+or waiting locks. Active-original-token cached success is idempotent; failed or
+canceled streams cannot retry. Recognition/context checks at the pipeline and
+adapter reject late callbacks before evidence publication or commitment. Polling
+remains provisional; explicit finalization must return final evidence. Supporting
+confirmed-language updates use request epochs, never forced-decoding evidence.
+Common locales normalize to primary selectors (`es-ES` → `es`, `en-GB` → `en`);
+no dialect/code-switch detection is implied. Error bodies and reflected exception
+details cannot enter routine STT operational tracebacks.
 
 `_deliver_assistant` owns one generation's speech queue entry, TTS iterator and
 `AudioOutput.play` call. System TTS owns its synthesis subprocess and PCM buffer
@@ -495,6 +654,34 @@ Core retirement gives non-cooperative response tasks a two-second grace period
 before detaching them; token cancellation and stale-generation guards still
 prevent late output from claiming a new turn. Exit cleanup has an 18-second
 overall bound inside the supervisor's 24-second core-stop window.
+I1-C4 acceptance found that the managed stop
+implementation excluded stdin drain and post-escalation reap from that configured
+window. The isolated I1-C5 repair gives each
+admitted managed process one retained stop owner and monotonic deadline covering
+all caller waits. It reserves up to one second inside the existing budget for
+escalation/reap observation; a request or timeout never proves reaping. Typed
+outcomes distinguish native exit, pipe closure, own resource release and the
+child's separate cleanup report. Pending/failed cleanup blocks replacement.
+The manager attempts independent component stops together under one overall
+deadline and retains unresolved process/monitor ownership. Its CLI emits bounded
+instance-correlated SAM_SUPERVISOR_CLEANUP and code 3 when orderly exit cannot
+confirm cleanup; live-loop observers are never claimed durable after process exit.
+Pre-managed spawn/bootstrap remains a separate launcher-owned boundary, reported
+unresolved if its monitor outlives shutdown. No limit was raised. Real native and
+full application acceptance remain separate from fake/synthetic Windows proof.
+The isolated I1-C3 cleanup candidate retains one
+system-TTS operation through native exit, pipe closure and task/file cleanup.
+Revocation fences delivery immediately; bounded close callers receive completed,
+pending_quarantined or failed evidence, never an inferred native-reaping claim.
+Runtime attempts independent component closes within a four-second caller wait
+(including the existing response grace), retaining pending operations. The core
+CLI rechecks after external cleanup and reports unresolved ownership through a
+bounded instance-correlated SAM_CLEANUP record before abnormal exit code 3, avoiding
+blanket asyncio task cancellation of transport futures. The supervisor preserves
+that disposition separately from the core process stopping. Library embeddings
+must retain the owner/loop or provide their own explicit unresolved-exit boundary.
+Explicit diagnostic speech probes use the same unresolved-exit guard; they do not
+discard a quarantined adapter while proceeding to unrelated diagnostics.
 Ollama has no model-unload claim in this layer; compatible/remote providers report
 unsupported. Restart, Emergency Stop, rescans, and future launches do not acquire or
 apply exit-cleanup authority. Cleanup failures are logged and cannot block shutdown.
@@ -588,3 +775,45 @@ without adding subscriber backpressure. Projection failures do not fail events o
 commands. Runtime-owned bounded timers correlate commands, generation-local HTTP
 headers, first tokens, STT and delivery. No diagnostic timer alters turn ownership
 or grants authority; raw payloads and transcript/model text are excluded.
+
+
+### S5 internal desktop mode experiments
+
+The ordinary WebGL backend accepts a validated constructor-only mode, default
+living-connected. Gold substitutes material response; Wireframe shares the body
+vertex buffer/deformation and adds static deduplicated edge indices plus depth/
+line sequencing. They reuse the resource ledger and clocks, remain GPU-unverified,
+and are absent from public preferences/protocol. See S5_GOLD_WIREFRAME_CONTRACTS.md.
+
+
+### S6 material experiments and lifecycle hardening
+
+The same constructor-scoped mode now admits Lava/Synthwave, with an optional
+explicit family or uint32 palette seed for those two only. Curated selection is
+resolved at setup; it adds no setting, protocol, data store, clock or GPU resource
+family. Material source modules reuse existing field/lighting/tone-map contracts.
+Disposed backends permanently reject further GL work; successful fresh construction
+clears only the retired initialization diagnostic. See S6_VISUAL_MATERIAL_AND_RESOURCE_CONTRACTS.md.
+
+
+### S7 read-only saved history
+
+The existing authenticated Conversation dispatcher now handles bounded history reads.
+SQLite supplies signed session/revision/high-water keyset pages over existing records;
+no schema migration or second database. Private results use a direct requester reply,
+not event broadcast. A snapshot feature flag avoids unsupported calls to older cores.
+Client/reducer hold one bounded read projection separately from live transcript and
+composer; selection is inert and Resume alone activates sessions. See the S7 protocol
+matrix for authorization, cursor, retention and ephemeral dedup bounds.
+
+
+S10 keeps beta identity/configuration preview in the offline release checker, not
+in a privileged UI/protocol path. It rejects live-path overlap and inherited
+overrides, but neither launches nor creates the proposed profile. The historical
+infographic is not a complete release-state or isolation acceptance diagram.
+
+## Owner review and appearance controls
+
+Owner review, cancellation and authorization remain scoped to the current connection and authority. The console keeps a short recent list with selected observations within reach. A model recommendation consumes its input only when the core confirms the one-use handoff. Browser failures are presented as fixed user-facing outcomes. The diagnostic record uses a bounded request fingerprint, capability and terminal state.
+
+Suspended films reuse the preview body and longitudinal film charts. The optional particle optics comparison preserves count and motion and changes only size and opacity in High WebGL.

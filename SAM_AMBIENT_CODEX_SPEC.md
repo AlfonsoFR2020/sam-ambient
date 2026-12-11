@@ -1,4 +1,25 @@
 # SAM — Codex Engineering Specification
+
+Current interpretation (2026-11-29, S29). This specification retains the original planning baseline.
+[STATE](docs/STATE.md) and [accepted decisions](docs/DECISIONS.md) describe actual
+implementation; [owner requirements](docs/OWNER_REQUIREMENTS.md) preserves unmet
+intent and provenance. Windows is now the principal validated runtime path; Linux
+remains important. Apache-2.0 is the selected project license. Historical target/
+license alternatives below are not claims about current validation or open choice.
+The original “Source of truth” and Linux-first fields and §0 instructions below
+are historical: current AGENTS, release evidence, architecture and accepted
+decisions take precedence where they conflict. Unmet goals remain requirements,
+not claims of implemented or validated functionality.
+
+The current design keeps policy and trusted lifecycle outside model control. An admitted turn owns its provider, model and effective language/voice settings. Durable conversation history, reviewed Memory and ephemeral provenance serve different purposes. Workspace plans organize individually authorized operations. Ordinary Living Surface remains the default and experimental identities require evidence and owner approval. [Current architecture](docs/ARCHITECTURE.md#current-private-architecture) · Acceptance order
+
+The v0.3.0 source candidate follows the approved Windows-first source and Python
+artifact scope. Hosted Windows and Ubuntu quality checks remain required.
+Acceptance uses disposable state and an exact local typed-inference route.
+Native installation, physical speech and genuine embedding acceptance have
+separate decisions. See the [release checklist](docs/RELEASE_CHECKLIST.md).
+
+Historical planning fields (2026-09-01):
 Version: 1.0
 Status: MVP implementation specification
 Primary target: Linux desktop
@@ -14,6 +35,8 @@ package, and `sam-core`, `sam-ui`, and `sam-supervisor` for future components.
 Zev remains only as a historical/provenance reference.
 
 ---
+
+The [implementation state](docs/STATE.md) tracks verified builds and acceptance. This specification describes product intent.
 
 ## 0. How Codex must use this document
 

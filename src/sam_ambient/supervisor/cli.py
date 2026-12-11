@@ -100,6 +100,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="app",
         help="Dedicated app window (default), or normal browser for debugging",
     )
+    parser.add_argument(
+        "--owner-browser",
+        choices=("auto", "chrome", "edge"),
+        default="auto",
+        help="Windows owner app window browser (Auto tries installed Chrome before Edge)",
+    )
     parser.add_argument("--no-ui", action="store_true", help="Run only the supervised core")
     parser.add_argument("--native-owner-channel", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--model", help="Optional local model id")
@@ -110,6 +116,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--local-compatible-url", help="Additional loopback compatible endpoint")
     add_logging_arguments(parser)
     parser.add_argument("--allow-workspace-write", action="store_true")
+    parser.add_argument(
+        "--console-git-status-preview",
+        action="store_true",
+        help="Enable the owner-reviewed Console Git status simulation",
+    )
+    parser.add_argument(
+        "--workspace-proposals",
+        action="store_true",
+        help="Let local models suggest workspace operations for individual owner review",
+    )
     parser.add_argument("--allow-cloud", action="store_true")
     parser.add_argument("--no-voice", action="store_true")
     parser.add_argument("--no-tts", action="store_true")
@@ -158,6 +174,8 @@ def _trusted_core_command(args: argparse.Namespace, root: Path) -> tuple[str, ..
         str(root),
         "--port",
         str(args.port),
+        "--owner-ui-port",
+        str(args.ui_port),
         "--provider",
         args.provider,
         "--log-level",
@@ -175,6 +193,10 @@ def _trusted_core_command(args: argparse.Namespace, root: Path) -> tuple[str, ..
         command.extend(("--local-compatible-url", args.local_compatible_url))
     if args.allow_workspace_write:
         command.append("--allow-workspace-write")
+    if args.console_git_status_preview:
+        command.append("--console-git-status-preview")
+    if args.workspace_proposals:
+        command.append("--workspace-proposals")
     if args.allow_cloud:
         command.append("--allow-cloud")
     if args.no_voice:
@@ -290,7 +312,12 @@ async def _run_locked(args: argparse.Namespace, root: Path, state_db: Path) -> i
     )
     owner_session = OwnerSession()
     browser = BrowserHandoff(
-        args.ui_port, mode=args.ui_mode, root=root, owner_session=owner_session
+        args.ui_port,
+        core_port=args.port,
+        mode=args.ui_mode,
+        root=root,
+        owner_session=owner_session,
+        owner_browser=getattr(args, "owner_browser", "auto"),
     )
     browser_task = None
 
@@ -304,6 +331,7 @@ async def _run_locked(args: argparse.Namespace, root: Path, state_db: Path) -> i
 
     shutdown_task = None
     restart_task = None
+    browser_failed = False
 
     def request_shutdown() -> None:
         nonlocal shutdown_task
@@ -316,8 +344,25 @@ async def _run_locked(args: argparse.Namespace, root: Path, state_db: Path) -> i
             restart_task = asyncio.create_task(supervisor.restart_component("sam-core"))
 
     async def open_and_watch_window() -> None:
+        nonlocal browser_failed
         opened_at = time.monotonic()
-        if await browser.open_once() and await browser.wait_for_app_close():
+        if not await browser.open_once():
+            if args.ui_mode == "app":
+                browser_failed = True
+                log.error("Sam could not open its authenticated window; stopping this session.")
+                request_shutdown()
+            return
+        if await browser.wait_for_app_close():
+            if browser.owner_browser_failure is not None:
+                code = browser.owner_browser_failure
+                browser_failed = True
+                diagnostic("ui.browser_exit", state="failed", exit_code=code)
+                print(
+                    f"Sam owner browser exited abnormally (0x{code & 0xFFFFFFFF:08X}).",
+                    file=sys.stderr,
+                )
+                request_shutdown()
+                return
             if time.monotonic() - opened_at < 1:
                 log.warning(
                     "Sam window exited during launch; Sam remains available at http://127.0.0.1:%d",
@@ -363,7 +408,9 @@ async def _run_locked(args: argparse.Namespace, root: Path, state_db: Path) -> i
             await asyncio.gather(browser_task, return_exceptions=True)
         owner_session.revoke()
         await browser.aclose()
-    return 0
+        if supervisor.cleanup_status.state.value != "completed":
+            raise SupervisorCleanupUnresolved(supervisor)
+    return 2 if browser_failed else 0
 
 
 def _hold_console(args: argparse.Namespace, exit_code: int) -> None:
@@ -376,6 +423,52 @@ def _hold_console(args: argparse.Namespace, exit_code: int) -> None:
             input(f"Sam finished with exit code {exit_code}. Press Enter to close this console...")
         except (EOFError, KeyboardInterrupt):
             pass
+
+
+class SupervisorCleanupUnresolved(RuntimeError):
+    def __init__(self, supervisor):
+        super().__init__("supervisor cleanup unresolved")
+        self.supervisor = supervisor
+
+
+async def _run_with_stop_boundary(args):
+    try:
+        return await run(args)
+    except SupervisorCleanupUnresolved as error:
+        result = error.supervisor.cleanup_status
+        try:
+            print(
+                "SAM_SUPERVISOR_CLEANUP "
+                + json.dumps(
+                    {
+                        "instance_id": error.supervisor.application_instance_id,
+                        "state": result.state.value,
+                        "pending": len(result.pending_components),
+                        "failures": len(result.failed_components),
+                    },
+                    separators=(",", ":"),
+                ),
+                file=sys.stderr,
+                flush=True,
+            )
+        except (OSError, ValueError):
+            pass
+        diagnostic(
+            "supervisor.cleanup",
+            instance_id=error.supervisor.application_instance_id,
+            state=result.state.value,
+            pending=len(result.pending_components),
+            failures=len(result.failed_components),
+        )
+        if result.requires_live_loop:
+            try:
+                sys.stderr.flush()
+            except (OSError, ValueError):
+                pass
+            # The supervisor cannot retain tasks after loop/process destruction.
+            # Report failure, never let asyncio.run cancel transport observers.
+            os._exit(3)
+        return 0 if result.state.value == "completed" else 3
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -404,7 +497,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ),
                 file=sys.stderr,
             )
-        exit_code = asyncio.run(run(args))
+        exit_code = asyncio.run(_run_with_stop_boundary(args))
     except SystemExit as error:
         exit_code = int(error.code or 0)
     except (OSError, ValueError) as error:

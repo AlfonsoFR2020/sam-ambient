@@ -1,0 +1,20 @@
+[
+  { "phase": "submitted", "states": ["Submitted — awaiting acknowledgment"], "sent": 1 },
+  {
+    "phase": "accepted-overlapping",
+    "states": ["Accepted — awaiting result", "Submitted — awaiting acknowledgment"],
+    "sent": 2
+  },
+  { "phase": "completed-and-failed", "states": ["Completed", "Failed"], "sent": 2 },
+  { "phase": "explicit-repeat-rejected", "states": ["Completed", "Failed", "Rejected"], "sent": 3 },
+  {
+    "phase": "disconnected",
+    "states": ["Completed", "Failed", "Rejected", "Outcome not confirmed"],
+    "sent": 4
+  },
+  {
+    "phase": "reattached-no-replay-navigation",
+    "states": ["Completed", "Failed", "Rejected", "Outcome not confirmed"],
+    "sent": 4
+  }
+]

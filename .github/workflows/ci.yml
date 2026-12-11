@@ -4,12 +4,18 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      package_only:
+        description: Build and verify the Windows source and Python distribution
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   quality:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_only }}
     name: Quality (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -18,6 +24,16 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
+
+      - name: Prepare the stock Edge sandbox on Ubuntu
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sandbox=/opt/microsoft/msedge/msedge-sandbox
+          dpkg-query -S "$sandbox" | grep -F 'microsoft-edge-stable: '
+          test -f "$sandbox" && test ! -L "$sandbox"
+          test "$(stat -c %u "$sandbox")" = 0
+          sudo chmod 4755 "$sandbox"
 
       - uses: astral-sh/setup-uv@v6
         with:
@@ -31,12 +47,6 @@ jobs:
         run: |
           uv run ruff check .
           uv run ruff format --check .
-
-      - name: Python tests
-        run: uv run pytest
-
-      - name: Verify source version consistency
-        run: uv run python scripts/check_release.py
 
       - uses: pnpm/action-setup@v4
         with:
@@ -52,18 +62,42 @@ jobs:
         working-directory: ui
         run: pnpm install --frozen-lockfile
 
-      - name: Frontend quality and build
+      - name: Build current frontend before owner-window tests
+        working-directory: ui
+        run: pnpm build
+
+      - name: Verify frontend source and served assets
+        run: uv run python scripts/check_frontend_assets.py
+
+      - name: Python tests
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($IsLinux) {
+            xvfb-run --auto-servernum uv run pytest
+          } else {
+            uv run pytest
+          }
+
+      - name: Verify source version consistency
+        run: uv run python scripts/check_release.py
+
+      - name: Frontend quality
         working-directory: ui
         run: |
           pnpm test
           pnpm lint
           pnpm typecheck
-          pnpm build
 
   package:
-    name: Package smoke
-    runs-on: ubuntu-latest
+    name: Package smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     needs: quality
+    if: ${{ !cancelled() && (needs.quality.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.package_only && needs.quality.result == 'skipped')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.package_only) && '["windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -83,22 +117,62 @@ jobs:
           cache-dependency-path: ui/pnpm-lock.yaml
 
       - name: Build production distributions
-        shell: bash
+        shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           uv sync --locked
           pnpm --dir ui install --frozen-lockfile
-          bash scripts/package.sh
+          if ($IsWindows) {
+            ./scripts/package.ps1
+          } else {
+            bash scripts/package.sh
+          }
 
       - name: Verify version and installed CLI
-        shell: bash
+        shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           uv run python scripts/check_release.py --dist
           uv venv .package-smoke
-          uv pip install --python .package-smoke/bin/python dist/*.whl
-          .package-smoke/bin/sam --version
-          .package-smoke/bin/python -c "import importlib.metadata as m; from sam_ambient import __version__; assert m.version('sam-ambient') == __version__"
+          $wheel = @(Get-ChildItem -LiteralPath dist -Filter '*.whl' -File)
+          if ($wheel.Count -ne 1) { throw "Expected exactly one wheel in dist." }
+          $python = if ($IsWindows) { '.package-smoke/Scripts/python.exe' } else { '.package-smoke/bin/python' }
+          $sam = if ($IsWindows) { '.package-smoke/Scripts/sam.exe' } else { '.package-smoke/bin/sam' }
+          uv pip install --python $python $wheel[0].FullName
+          & $sam --help
+          & $sam --version
+          & $python -c "import importlib.metadata as m; from sam_ambient import __version__; assert m.version('sam-ambient') == __version__"
+
+      - name: Record verified Windows distribution
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = (Get-Content -Raw ui/package.json | ConvertFrom-Json).version
+          $files = @(
+            "sam_ambient-$version-py3-none-any.whl"
+            "sam_ambient-$version.tar.gz"
+          )
+          $files | ForEach-Object {
+            $digest = (Get-FileHash -LiteralPath (Join-Path dist $_) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$digest  $_"
+          } | Set-Content -LiteralPath "dist/SHA256SUMS-$version.txt" -Encoding utf8NoBOM
+          uv run --locked python scripts/check_frontend_assets.py --output dist/frontend-receipt.json
+
+      - name: Retain verified Windows distribution
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sam-python-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/SHA256SUMS-*.txt
+            dist/frontend-receipt.json
 
   native-shell:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.package_only }}
     name: Native package (Windows)
     runs-on: windows-latest
     steps:

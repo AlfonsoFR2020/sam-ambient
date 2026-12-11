@@ -21,7 +21,8 @@ from tests.unit.test_phase9_packaging import _FakeOutput, _FakeTts
 
 
 class StrictStream:
-    def __init__(self, token, text, confidence):
+    def __init__(self, context, token, text, confidence):
+        self.context = context
         self.token = token
         self.text = text
         self.confidence = confidence
@@ -61,6 +62,7 @@ class StrictStt:
 
     async def start_stream(self, context, cancellation):
         stream = StrictStream(
+            context,
             cancellation,
             "Tell me something." if self.normal else self.candidate,
             0.9 if self.normal else self.confidence,
@@ -146,13 +148,15 @@ class BlockingFirstOutput(_FakeOutput):
         self.play_calls = 0
         self.frames_by_call = []
 
-    async def play(self, frames, cancellation):
+    async def play(self, frames, cancellation, *, on_frame=None):
         self.token = cancellation
         self.play_calls += 1
         call_frames = 0
         async for _frame in frames:
             cancellation.raise_if_cancelled()
             call_frames += 1
+            if on_frame is not None:
+                await on_frame(_frame)
             if self.play_calls == 1 and call_frames == 1:
                 self.first_started.set()
                 while not self.release_first.is_set():
@@ -218,7 +222,7 @@ class SequencedStt(StrictStt):
 
     async def start_stream(self, context, cancellation):
         text, confidence = next(self.candidates)
-        stream = StrictStream(cancellation, text, confidence)
+        stream = StrictStream(context, cancellation, text, confidence)
         self.streams.append(stream)
         return stream
 
@@ -478,7 +482,7 @@ def test_rejected_short_noise_disposes_normal_stt_buffer():
     asyncio.run(scenario())
 
 
-def test_final_confidence_change_cannot_reopen_or_refinalize_normal_stream():
+def test_polled_final_cannot_shorten_endpoint_or_reopen_terminal_stream():
     async def scenario():
         class Capture:
             async def frames(self, cancellation):
@@ -490,6 +494,8 @@ def test_final_confidence_change_cannot_reopen_or_refinalize_normal_stream():
                     (640, 0),
                     (660, 1),
                     (1440, 0),
+                    (1460, 1),
+                    (1480, 1),
                 ]:
                     yield AudioFrame(
                         AudioFormat(sample_rate_hz=1000),
@@ -509,8 +515,10 @@ def test_final_confidence_change_cannot_reopen_or_refinalize_normal_stream():
                 stream.partial_transcript = early_result
                 return stream
 
-        async def publish(_event):
-            pass
+        events = []
+
+        async def publish(event):
+            events.append(event)
 
         stt = Stt()
         manager = TurnManager("confidence")
@@ -524,7 +532,13 @@ def test_final_confidence_change_cannot_reopen_or_refinalize_normal_stream():
         assert result.transcript.confidence == 0.1
         assert manager.state is VoiceState.COMMITTING
         assert stt.streams[0].finalizations == 1
-        assert stt.streams[0].frames == 5
+        # A polling result cannot advertise finality and shorten the endpoint.
+        # Only explicit finalize at the normal uncertain boundary becomes final;
+        # subsequent capture frames never enter the sealed stream.
+        assert stt.streams[0].frames == 7
+        assert any(event.type is EventType.TRANSCRIPT_PARTIAL for event in events)
+        finals = [event for event in events if event.type is EventType.TRANSCRIPT_FINAL]
+        assert len(finals) == 1 and finals[0].monotonic_ms == 1440
 
     asyncio.run(scenario())
 
@@ -718,7 +732,10 @@ def test_committed_voice_turn_replaces_generation_during_active_playback(tmp_pat
     asyncio.run(asyncio.wait_for(scenario(), 3))
 
 
-def test_committed_voice_turn_replaces_generation_waiting_for_first_output(tmp_path):
+@pytest.mark.parametrize("settled_before_return", [False, True])
+def test_committed_voice_turn_replaces_generation_waiting_for_first_output(
+    tmp_path, settled_before_return
+):
     async def scenario():
         provider = HandoffProvider(gate_first=True)
         events = EventBus()
@@ -738,17 +755,48 @@ def test_committed_voice_turn_replaces_generation_waiting_for_first_output(tmp_p
             assert first_generation is not None
             await provider.first_started.wait()
 
-            second = await runtime._start_voice_turn(
-                *committed_voice_turn(runtime, "replacement voice turn")
-            )
-            second_generation = runtime.active_generation_id
-            assert second_generation not in {None, first_generation}
+            second_input = committed_voice_turn(runtime, "replacement voice turn")
+            second_turn = runtime.voice_turns.turn_id
+            second = await runtime._start_voice_turn(*second_input)
+            if settled_before_return:
+                await second  # Exercise an already completed/retired replacement explicitly.
             provider.release_first.set()
             await asyncio.gather(first, second)
 
             observed = []
             while subscription.pending:
                 observed.append(await subscription.get())
+            # A fast replacement can legitimately finish before _start_voice_turn
+            # returns. Prove its identity/terminality from events, not a live pointer.
+            second_completed = [
+                event
+                for event in observed
+                if event.type == EventType.MODEL_COMPLETED
+                and event.generation_id != first_generation
+                and event.turn_id == second_turn
+                and event.cancellation_id == second_input[1].cancellation_id
+            ]
+            assert len(second_completed) == 1
+            second_generation = second_completed[0].generation_id
+            assert second_generation not in {None, first_generation}
+            assert runtime.active_generation_id is None
+            assert provider.requests == 2
+            assert (
+                "".join(
+                    event.payload["text"]
+                    for event in observed
+                    if event.type == EventType.MODEL_DELTA
+                    and event.generation_id == second_generation
+                )
+                == provider.second_answer
+            )
+            assert [
+                event.type
+                for event in observed
+                if event.generation_id == second_generation
+                and event.type
+                in {EventType.MODEL_COMPLETED, EventType.MODEL_CANCELLED, EventType.COMPONENT_ERROR}
+            ] == [EventType.MODEL_COMPLETED]
             first_terminals = [
                 event
                 for event in observed
@@ -838,16 +886,17 @@ def test_playback_echo_is_explicitly_rejected_without_false_user_turn(tmp_path, 
 
 
 @pytest.mark.parametrize(
-    "candidate,expected_commit,end_before_final,replace_owner",
+    "candidate,expected_commit,end_before_final,replace_owner,output_started",
     [
-        ("The answer is forty two and here is why.", False, False, False),
-        ("Please stop and tell me the weather.", True, False, False),
-        ("The answer is forty two and here is why.", False, True, False),
-        ("The answer is forty two and here is why.", False, False, True),
+        ("The answer is forty two and here is why.", False, False, False, True),
+        ("Please stop and tell me the weather.", True, False, False, True),
+        ("The answer is forty two and here is why.", False, True, False, True),
+        ("The answer is forty two and here is why.", False, False, True, True),
+        ("The answer is forty two and here is why.", True, False, False, False),
     ],
 )
 def test_candidate_stays_provisional_when_playback_finishes_before_stt_final(
-    tmp_path, candidate, expected_commit, end_before_final, replace_owner
+    tmp_path, candidate, expected_commit, end_before_final, replace_owner, output_started
 ):
     async def scenario():
         spoken = "The answer is forty two and here is why."
@@ -881,6 +930,10 @@ def test_candidate_stays_provisional_when_playback_finishes_before_stt_final(
             turn_id="turn-1", generation_id="generation-1", cancellation_id="cancel-1"
         )
         runtime.delivery.record_generated("generation-1", spoken)
+        if output_started:
+            chunk = runtime.delivery.queue_chunk("generation-1", spoken, base + 853)
+            assert chunk is not None
+            assert runtime.delivery.mark_playing(chunk, base + 854)
         runtime._active_generation_id = "generation-1"
         response = asyncio.create_task(asyncio.Event().wait())
         try:
@@ -1246,6 +1299,122 @@ def test_mute_stops_current_playback_and_keeps_future_text_answers(tmp_path):
             assert output.play_calls == 1
         finally:
             output.release_first.set()
+            await runtime.close()
+            await subscription.close()
+
+    asyncio.run(asyncio.wait_for(scenario(), 3))
+
+
+def test_mute_while_waiting_for_response_does_not_reopen_capture(tmp_path, monkeypatch):
+    async def scenario():
+        waiting = asyncio.Event()
+        entered = asyncio.Event()
+        release = asyncio.Event()
+
+        class Capture:
+            async def frames(self, cancellation):
+                entered.set()
+                await release.wait()
+                if False:
+                    yield
+
+        runtime = SamRuntime(
+            ConversationProvider(),
+            RuntimeConfig(tmp_path, port=0),
+            voice=RuntimeVoiceAdapters(Capture(), SignalVad(), SequencedStt([])),
+        )
+        runtime._active_done.clear()
+        wait = runtime._active_done.wait
+
+        async def observed_wait():
+            waiting.set()
+            return await wait()
+
+        monkeypatch.setattr(runtime._active_done, "wait", observed_wait)
+        voice = asyncio.create_task(runtime._voice_loop())
+        try:
+            await waiting.wait()
+            await runtime._set_microphone(False)
+            runtime._active_done.set()
+            await asyncio.sleep(0)
+            assert not entered.is_set()
+        finally:
+            release.set()
+            voice.cancel()
+            await runtime.close()
+            await asyncio.gather(voice, return_exceptions=True)
+
+    asyncio.run(asyncio.wait_for(scenario(), 3))
+
+
+@pytest.mark.parametrize("has_speaker", [False, True])
+def test_silent_committed_answer_does_not_enter_speaking(tmp_path, has_speaker):
+    async def scenario():
+        events = EventBus()
+        subscription = await events.subscribe(max_queue=128)
+        runtime = SamRuntime(
+            HandoffProvider(first_answer="Saved answer.", second_answer="Unused"),
+            RuntimeConfig(tmp_path, port=0, state_db=tmp_path / "state.db"),
+            events=events,
+            tts=_FakeTts() if has_speaker else None,
+            audio_output=_FakeOutput() if has_speaker else None,
+        )
+        try:
+            if has_speaker:
+                runtime.controls.tts_output_enabled = False
+            generation = runtime.submit_user_message("typed input")
+            await runtime._active_done.wait()
+            observed = []
+            while subscription.pending:
+                event = await subscription.get()
+                if event.generation_id == generation:
+                    observed.append(event)
+            assert EventType.MODEL_COMPLETED in [event.type for event in observed]
+            assert not any(event.type == EventType.TTS_STARTED for event in observed)
+            assert not any(event.payload.get("to") == "SPEAKING" for event in observed)
+            assert [
+                event.payload.get("status")
+                for event in observed
+                if event.type == EventType.TTS_COMPLETED
+            ] == ["skipped"]
+            assert runtime.state is not None
+            assert runtime.state.recent(limit=2)[-1].content == "Saved answer."
+        finally:
+            await runtime.close()
+            await subscription.close()
+
+    asyncio.run(asyncio.wait_for(scenario(), 3))
+
+
+def test_output_return_without_a_write_reports_failed_delivery_not_finished(tmp_path):
+    class NoWriteOutput(_FakeOutput):
+        async def play(self, frames, cancellation, *, on_frame=None):
+            return None
+
+    async def scenario():
+        events = EventBus()
+        subscription = await events.subscribe(max_queue=128)
+        runtime = SamRuntime(
+            HandoffProvider(first_answer="Saved answer.", second_answer="Unused"),
+            RuntimeConfig(tmp_path, port=0, state_db=tmp_path / "state.db"),
+            events=events,
+            tts=_FakeTts(),
+            audio_output=NoWriteOutput(),
+        )
+        try:
+            generation = runtime.submit_user_message("typed input")
+            await runtime._active_done.wait()
+            observed = []
+            while subscription.pending:
+                event = await subscription.get()
+                if event.generation_id == generation:
+                    observed.append(event.type)
+            assert EventType.MODEL_COMPLETED in observed
+            assert EventType.TTS_FAILED in observed
+            assert EventType.TTS_COMPLETED not in observed
+            assert runtime.state is not None
+            assert runtime.state.recent(limit=2)[-1].content == "Saved answer."
+        finally:
             await runtime.close()
             await subscription.close()
 

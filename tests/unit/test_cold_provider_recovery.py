@@ -136,10 +136,7 @@ def test_oversized_inventory_is_permanent_malformed_not_empty(monkeypatch):
     assert result.status == "malformed" and not result.retryable
 
 
-@pytest.mark.parametrize("initially_ready", [True, False])
-def test_real_discovery_retries_installed_intent_then_loads_exactly_once(
-    tmp_path, monkeypatch, initially_ready
-):
+def test_real_discovery_retries_installed_intent_then_loads_exactly_once(tmp_path, monkeypatch):
     import sam_ambient.runtime as runtime_module
 
     monkeypatch.setattr(runtime_module, "_PROVIDER_RETRY_DELAYS", (0, 0, 0))
@@ -150,8 +147,9 @@ def test_real_discovery_retries_installed_intent_then_loads_exactly_once(
         "lms_status",
         AsyncMock(
             return_value={
-                "running": initially_ready,
-                "status": "running" if initially_ready else "stopped",
+                "running": True,
+                "status": "running",
+                "port": 1234,
             }
         ),
     )
@@ -177,8 +175,6 @@ def test_real_discovery_retries_installed_intent_then_loads_exactly_once(
         async def request_json(self, method, url, **_kwargs):
             if url.endswith("api/tags"):
                 return {"models": []}
-            if not initially_ready and not commands:
-                raise TimeoutError()
             return {"data": [{"id": model, "state": "loaded", "type": "llm"} for model in loaded]}
 
         async def aclose(self):
@@ -191,8 +187,6 @@ def test_real_discovery_retries_installed_intent_then_loads_exactly_once(
 
     async def scenario():
         async def refresh(provider, model):
-            if snapshots and not initially_ready:
-                assert "is running" not in runtime._provider_discovery_reason
             result = await discovery.discover_local(provider=provider, model=model, bootstrap=True)
             snapshots.append(result)
             assert (
@@ -223,7 +217,7 @@ def test_real_discovery_retries_installed_intent_then_loads_exactly_once(
             assert snapshots[0].selected is None
             assert snapshots[0].services[1].inventory_retryable
             assert snapshots[-1].model == runtime._model == "gemma"
-            assert len(commands) == (1 if initially_ready else 2)
+            assert len(commands) == 1
             assert sum(argv[1:3] == ("load", "gemma") for argv in commands) == 1
         finally:
             await runtime.close()

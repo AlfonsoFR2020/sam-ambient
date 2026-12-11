@@ -14,12 +14,13 @@ from sam_ambient.core.providers import (
     ModelInfo,
     ProviderHealth,
     ProviderRegistry,
+    ProviderResponseError,
     ProviderRouter,
     ProviderUnavailable,
     RoutingPolicy,
     ToolSchema,
 )
-from sam_ambient.core.turns import CancellationToken
+from sam_ambient.core.turns import CancellationToken, OperationCancelled
 
 
 class FakeProvider(LLMProvider):
@@ -181,3 +182,45 @@ def test_explicit_unavailable_target_does_not_fall_back_to_another_provider() ->
 
     assert other.health_calls == 0
     assert other.stream_calls == 0
+
+
+def test_router_requires_terminal_completion_after_partial_content() -> None:
+    class TruncatedProvider(FakeProvider):
+        async def stream_chat(self, messages, tools, *, model, cancellation):
+            yield ModelEvent(ModelEventKind.TEXT_DELTA, text="uncommitted")
+
+    provider = TruncatedProvider("truncated", DataBoundary.LOCAL)
+    with pytest.raises(ProviderResponseError, match="completion marker"):
+        collect(ProviderRouter(registry_with(provider)))
+
+
+def test_router_disposes_provider_stream_and_rejects_event_after_cancellation() -> None:
+    async def scenario() -> None:
+        token = CancellationToken()
+        closed = False
+
+        class UncooperativeProvider(FakeProvider):
+            async def stream_chat(self, messages, tools, *, model, cancellation):
+                nonlocal closed
+                try:
+                    yield ModelEvent(ModelEventKind.TEXT_DELTA, text="first")
+                    yield ModelEvent(ModelEventKind.COMPLETED)
+                finally:
+                    closed = True
+
+        provider = UncooperativeProvider("uncooperative", DataBoundary.LOCAL)
+        router = ProviderRouter(registry_with(provider))
+        received = []
+        with pytest.raises(OperationCancelled):
+            async for event in router.stream_chat(
+                (Message(MessageRole.USER, "hello"),),
+                (),
+                model="model",
+                cancellation=token,
+            ):
+                received.append(event.kind)
+                token.cancel("owner stopped")
+        assert received == [ModelEventKind.TEXT_DELTA]
+        assert closed
+
+    asyncio.run(scenario())

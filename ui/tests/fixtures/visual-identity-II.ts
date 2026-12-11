@@ -70,6 +70,7 @@ export function fixture(
     neutralMaterial?: boolean;
     contact?: boolean;
     paletteBefore?: boolean;
+    diagnostic?: "normals" | "depth" | "attachment";
   } = {},
 ) {
   const size = options.size ?? 720,
@@ -90,7 +91,39 @@ export function fixture(
     antialias: budget.antialias,
     preserveDrawingBuffer: true,
   });
-  if (!gl) throw new Error("Headless WebGL2 unavailable");
+  if (!gl) {
+    canvas.remove();
+    throw new Error("Headless WebGL2 unavailable");
+  }
+  if (options.diagnostic) {
+    const original = gl.shaderSource.bind(gl);
+    gl.shaderSource = (shader, source) => {
+      const body =
+        options.diagnostic === "normals"
+          ? "normalize(v_normal)*.5+.5"
+          : options.diagnostic === "depth"
+            ? "vec3(gl_FragCoord.z)"
+            : "vec3(.18)";
+      const skin =
+        options.diagnostic === "normals"
+          ? "normalize(gl_FrontFacing ? v_normal : -v_normal)*.5+.5"
+          : options.diagnostic === "depth"
+            ? "vec3(gl_FragCoord.z)"
+            : "vec3(v_radial,1.-v_radial,.2)";
+      original(
+        shader,
+        source
+          .replace(
+            "color=vec4(pow(linear,vec3(1./2.2)),1.);",
+            `color=vec4(pow(linear,vec3(1./2.2)),1.);color=mix(vec4(${body},1.),color,1.e-7);`,
+          )
+          .replace(
+            "color=vec4(pow(linear,vec3(1.0/2.2))*alpha,alpha);",
+            `color=vec4(pow(linear,vec3(1.0/2.2))*alpha,alpha);color=mix(vec4((${skin})*alpha,alpha),color,1.e-7);`,
+          ),
+      );
+    };
+  }
   if (options.paletteBefore) {
     const source = gl.shaderSource.bind(gl);
     gl.shaderSource = (shader, text) =>
@@ -108,16 +141,20 @@ export function fixture(
       );
   }
   if (options.contact === false) {
-    const names = new Map<WebGLUniformLocation, string>(),
+    const names = new Map<WebGLUniformLocation, { name: string; program: WebGLProgram }>(),
       locate = gl.getUniformLocation.bind(gl),
       set = gl.uniform1i.bind(gl);
+    let bodyProgram: WebGLProgram | undefined;
     gl.getUniformLocation = (program, name) => {
+      if (name === "u_rim") bodyProgram = program;
       const value = locate(program, name);
-      if (value) names.set(value, name);
+      if (value) names.set(value, { name, program });
       return value;
     };
-    gl.uniform1i = (location, value) =>
-      set(location, location && names.get(location) === "u_contact_count" ? 0 : value);
+    gl.uniform1i = (location, value) => {
+      const entry = location ? names.get(location) : undefined;
+      set(location, entry?.name === "u_contact_count" && entry.program === bodyProgram ? 0 : value);
+    };
   }
   if (options.particlesOnly) gl.drawElements = () => {};
   if (options.neutralMaterial) {
@@ -155,16 +192,23 @@ export function fixture(
   let current = frameAt(0);
   const evaluator = new MotionEvaluator(0x5a17);
   evaluator.evaluate = () => current;
-  const backend = new WebGLBackend(
-    canvas,
-    gl,
-    budget,
-    { ...DEFAULT_VISUAL_ENGINE_SETTINGS, reducedMotion: "off" },
-    0x5a17,
-    evaluator,
-  );
-  backend.resize(size, size, dpr);
-  backend.update(visualInput(0));
+  let backend: WebGLBackend;
+  try {
+    backend = new WebGLBackend(
+      canvas,
+      gl,
+      budget,
+      { ...DEFAULT_VISUAL_ENGINE_SETTINGS, reducedMotion: "off" },
+      0x5a17,
+      evaluator,
+    );
+    backend.resize(size, size, dpr);
+    backend.update(visualInput(0));
+  } catch (error) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    canvas.remove();
+    throw error;
+  }
   const render = (frame: MotionFrame, yaw = 0) => {
     current = frame;
     backend.setObjectOrientation(

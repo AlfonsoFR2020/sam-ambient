@@ -1,3 +1,5 @@
+import type { ResolvedQuality } from "./quality";
+
 export const PARTICLE_RADIUS_RANGE = Object.freeze({ minimum: 1.2, maximum: 2.45 });
 export const PARTICLE_POINT_SIZE_RANGE = Object.freeze({ minimum: 2.3, maximum: 5.6 });
 export const PARTICLE_RADIAL_WANDER = 0.035;
@@ -6,6 +8,19 @@ export const PARTICLE_MAX_SPREAD = 0.14;
 export const PARTICLE_VISIBILITY_HASH = 0.159;
 export const PARTICLE_GOLD = Object.freeze({ red: 0.831, green: 0.686, blue: 0.216 });
 export const PARTICLE_COPPER = Object.freeze({ red: 0.72, green: 0.35, blue: 0.17 });
+
+const STANDARD_PARTICLE_OPTICS = Object.freeze({ size: 1, opacity: 1 });
+const STRONGER_PARTICLE_OPTICS = Object.freeze({ size: 1.28, opacity: 1.22 });
+
+export function particleVisibilityOptics(
+  enabled: boolean,
+  quality: ResolvedQuality,
+  density: number,
+) {
+  return enabled && quality === "high" && density >= 0.0001
+    ? STRONGER_PARTICLE_OPTICS
+    : STANDARD_PARTICLE_OPTICS;
+}
 
 export interface ParticleParameters {
   readonly phase: number;

@@ -1,5 +1,25 @@
 # Local protocol
 
+Unreleased V-E adds authenticated `control.conversation.select`: exact `action`
+(`new`, or `resume` with `target_session_id`) plus `expected_revision`; and
+`control.conversation.launch_policy.set`: exact `policy` (`resume`/`new`) plus
+`expected_revision`. Both bind the current `session_id`; the core rejects busy or
+stale operations. `system.ready` includes the private bounded `conversation` object.
+`conversation.changed` carries a full ready snapshot, `previous_session_id` and
+originating `command_id` after durable selection. ACK is not context authority.
+See [session identity, limits and recovery](CONVERSATION_SESSIONS.md). These are
+additive v1 fields/events, not released v0.2.5 functionality.
+
+Unreleased V-D adds `control.voice_input_mode.set` (`mode`: `ordinary` or
+`push_to_talk`) and `control.push_to_talk` (exact `action`: `start`/`finish`/`cancel`,
+canonical UUID `gesture_id`). These are additive v1 commands, require a live
+authenticated owner context and current runtime session, and never commit input
+from an ACK. `voice.input_state` and the ready snapshot's `voice_input` contain
+`mode`, `state`, `sequence`, `gesture_id` and a bounded content-free `reason`.
+Only increasing core projections establish input state; a new session resets the
+sequence. Gestures and unfinished finals are retired on owner loss. See
+[PTT ownership and limits](KEYBOARD_PTT.md); v0.2.5 does not support these commands.
+
 Protocol version 1 uses JSON objects with these required fields:
 
 - `protocol`: integer protocol version, currently `1`;
@@ -16,6 +36,15 @@ Audio visualization events (`voice.level`, `tts.level`) are lossy under
 backpressure. Conversation, model, tool, health, and update events are durable
 within the local bounded transport and apply backpressure instead of silently
 dropping.
+
+`tts.level` reports post-gain PCM **after** the output accepts a bounded write:
+`envelope`/`rms`, `peak`, per-delivery `sequence`, `duration_ms`, and
+`source: "playback_write"`. It contains no PCM or text. Device/driver buffering
+means this is submission evidence, not a physical acoustic measurement.
+`model.completed` commits text independently of delivery. `tts.completed` follows
+output drain; cancellation/failure retire delivery. `system.ready` additionally
+projects `playback_generation_id` for reconnects. Older optional fields remain
+compatible with protocol 1; missing levels must expire, never be synthesized.
 
 UI control commands use the same protocol version and correlation IDs, with
 required `command_id`, `monotonic_ms`, `type`, and `payload` fields. Version 1

@@ -101,7 +101,7 @@ ends at 6 s, and a 40→100 ms delay change at 4 s. Echo measures exclude the fi
 2 s; double-talk measures its first second with separately calibrated latency.
 Gates remain >=20 dB echo reduction, >=10 dB noisy mixture reduction, gain
 0.7..1.3 and >=6 dB near-end SDR. They are screening requirements, not universal
-room-acoustic guarantees. Full exact reports: [machine-readable evidence](evidence/AEC_FULL_APM_2026-10-07.json).
+room-acoustic guarantees. Full exact reports: machine-readable evidence.
 
 | Measurement | Default APM | No high-pass | Linear AEC output |
 | --- | ---: | ---: | ---: |

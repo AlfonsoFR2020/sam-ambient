@@ -122,6 +122,12 @@ class LLMProvider(ABC):
     async def list_models(self, cancellation: CancellationToken) -> list[ModelInfo]:
         raise NotImplementedError
 
+    async def validate_model(self, model: str, cancellation: CancellationToken) -> None:
+        """Preflight for a pinned route. Adapters may confirm the exact model."""
+        health = await self.health(cancellation)
+        if not health.available:
+            raise ProviderUnavailable(f"{self.id}: {health.detail}")
+
     @abstractmethod
     def stream_chat(
         self,

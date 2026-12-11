@@ -18,7 +18,7 @@ async function dragSlider(page: Page, name: string) {
 }
 
 async function openDiagnostics(page: Page) {
-  await page.getByRole("button", { name: "Diagnostics", exact: true }).click();
+  await page.getByRole("button", { name: "System", exact: true }).click();
   await page.getByRole("button", { name: "Open status & diagnostics" }).click();
   await expect(
     page.getByRole("complementary", { name: "Sam status and diagnostics" }),
@@ -61,7 +61,7 @@ test("startup has one status explanation and reports observed facts", async ({ p
   await page.goto("/?transport=demo");
   const card = page.getByRole("complementary", { name: "Sam startup" });
   await expect(card).toBeVisible();
-  await expect(card.getByText("Local service")).toBeVisible();
+  await expect(card.getByText("Sam core", { exact: true })).toBeVisible();
   await expect(card.getByText("Model", { exact: true })).toBeVisible();
   await expect(card.getByRole("listitem")).toHaveCount(0);
   await expect(page.locator(".status-notice")).toHaveCount(0);
@@ -81,7 +81,7 @@ test("Controls tabs retain their settings and particle amount reaches the render
   await expect(controls.getByRole("slider", { name: "Surface Flow" })).toBeVisible();
   await controls.getByRole("slider", { name: "Particle amount" }).press("End");
   await expect(controls.getByRole("slider", { name: "Particle amount" })).toHaveValue("100");
-  await controls.getByRole("button", { name: "Device" }).click();
+  await controls.getByRole("button", { name: "Appearance" }).click();
   await expect(controls.getByText("Quality", { exact: true })).toBeVisible();
   await expect(controls.getByText("Performance profile", { exact: true })).toBeVisible();
   await controls.getByRole("button", { name: "Conversation" }).click();

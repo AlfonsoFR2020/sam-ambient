@@ -40,8 +40,8 @@ describe("exit cleanup presentation", () => {
     const state = stateFor(false, false);
     expect(exitCleanupSummary(state, { modelOnExit: "keep", providerOnExit: "keep" })).toBeNull();
     const summary = exitCleanupSummary(state, enabled);
-    expect(summary).toContain("already loaded");
-    expect(summary).toContain("already running");
+    expect(summary).toContain("leaves LM Studio models loaded");
+    expect(summary).toContain("application remain running");
     const html = renderToStaticMarkup(
       createElement(QuitDialog, {
         open: true,
@@ -50,13 +50,20 @@ describe("exit cleanup presentation", () => {
         exitSummary: summary,
       }),
     );
-    expect(html).toContain("already running");
+    expect(html).toContain("application remain running");
   });
 
-  it("describes requests, not guaranteed success, for Sam-owned resources", () => {
+  it("does not promote old LM Studio ownership hints to cleanup promises", () => {
     const summary = exitCleanupSummary(stateFor(true, true), enabled);
-    expect(summary).toContain("request unload");
-    expect(summary).toContain("request a stop");
+    expect(summary).toContain("cannot verify ownership of the exact load");
+    expect(summary).toContain("Manage them in LM Studio");
+  });
+
+  it("reports a stop request for a handle-owned Ollama service", () => {
+    const state = stateFor(true, false);
+    state.provider = "ollama";
+    state.providerCatalog = state.providerCatalog.map((entry) => ({ ...entry, id: "ollama" }));
+    expect(exitCleanupSummary(state, enabled)).toContain("request a stop");
   });
 
   it("takes effective exit settings from core acknowledgement, not a rejected choice", () => {

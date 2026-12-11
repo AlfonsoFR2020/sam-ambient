@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { ProviderStatus, waitingLabel } from "../src/ProviderStatus";
 import { INITIAL_UI_STATE, type UiState } from "../src/protocol/types";
 import { providerPresentation } from "../src/provider-lifecycle";
+import { RuntimeStatus } from "../src/RuntimeStatus";
 import { reduceProtocolEvent, withConnection } from "../src/state/reducer";
+import { connectionPresentation, hasCurrentRuntimeSnapshot } from "../src/status";
 import { VisualInputAdapter } from "../src/visual-engine/input";
 import { MotionEvaluator } from "../src/visual-engine/motion";
 import { RENDER_BUDGETS } from "../src/visual-engine/quality";
@@ -61,6 +63,49 @@ describe("confirmed provider lifecycle presentation and embodiment", () => {
     expect(providerPresentation(event(loading, "ready", 2)).phase).toBe("ready");
     expect(waitingLabel(83.9)).toBe("1m 23s");
   });
+  it("shows the confirmed provider identity while another route is pending", () => {
+    const ready = event(load(), "ready", 2);
+    const view = providerPresentation({ ...ready, pendingProvider: "ollama" });
+    expect(view.detail).toBe("LM Studio · google/gemma-4-e2b");
+    expect(providerPresentation({ ...ready, provider: "fake" }).detail).toContain(
+      "Synthetic test provider",
+    );
+  });
+  it("explains why the requested local route is unavailable even with other inventory", () => {
+    const reason =
+      "The local endpoint does not advertise the requested alias. Check it, then Rescan.";
+    const view = providerPresentation({
+      ...initial(),
+      desiredProvider: "openai-compatible",
+      desiredModel: "gemma",
+      startupLifecycle: "blocked",
+      providerDiscovery: { status: "available", reason },
+    });
+    expect(view.phase).toBe("failed");
+    expect(view.detail).toBe(reason);
+  });
+  it("labels previously reported health as last known until the session snapshot is current", () => {
+    const ready = event(load(), "ready", 2);
+    const connectedWithoutSession = {
+      ...ready,
+      sessionId: undefined,
+      sttStatus: "recognizer ready",
+    };
+    expect(hasCurrentRuntimeSnapshot(connectedWithoutSession)).toBe(false);
+    expect(connectionPresentation(connectedWithoutSession)).toContain(
+      "awaiting session confirmation",
+    );
+    expect(
+      renderToStaticMarkup(createElement(RuntimeStatus, { state: connectedWithoutSession })),
+    ).toContain("recognizer ready (last known)");
+    const stale = {
+      ...ready,
+      providerDiscovery: { ...ready.providerDiscovery, status: "stale" as const },
+    };
+    expect(hasCurrentRuntimeSnapshot(stale)).toBe(false);
+    expect(hasCurrentRuntimeSnapshot(ready)).toBe(true);
+  });
+
   it("keeps one operation identity during delayed loading and unrelated meter updates", () => {
     const loading = load(),
       next = event(loading, "loading_model", 80000);
@@ -99,7 +144,7 @@ describe("confirmed provider lifecycle presentation and embodiment", () => {
     expect(providerPresentation(stale).label).toContain("replacement");
     const failed = event(replacing, "failed", 5, { request_id: "B", preserve_current: true });
     expect(providerPresentation(failed).phase).toBe("failed");
-    expect(providerPresentation(failed).detail).toContain("confirmed model remains");
+    expect(providerPresentation(failed).detail).toContain("previous selection is retained");
     const current = event(failed, "ready", 6, { request_id: "B", model: "replacement" });
     expect(current.model).toBe("replacement");
     expect(providerPresentation(current).phase).toBe("ready");
@@ -163,7 +208,7 @@ describe("confirmed provider lifecycle presentation and embodiment", () => {
     const unloading = event(loading, "unloading_model", 2);
     let final = tick(unloading, 1020);
     for (let t = 1040; t <= 2020; t += 20) final = tick(unloading, t);
-    expect(final.radius).toBeCloseTo(0.985, 4);
+    expect(final.radius).toBeCloseTo(0.985 * 0.92, 4);
     expect(final.ripplePhase).toBe(phase);
     expect(tick(event(unloading, "ready", 3), 2040).providerReady).toBe(0);
   });

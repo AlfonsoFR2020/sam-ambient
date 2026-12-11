@@ -1,4 +1,13 @@
-import type { UiState } from "./protocol/types";
+import type { ProviderDiscoveryState, UiState } from "./protocol/types";
+
+export function rescanOutcome(discovery: ProviderDiscoveryState, requestId?: string) {
+  if (!requestId || discovery.requestId !== requestId) return;
+  if (discovery.status === "empty") return "Scan finished. No local models were found.";
+  if (discovery.status === "available")
+    return "Scan finished. Check the current model or available choices above.";
+  if (discovery.status === "failed")
+    return "Scan failed. Check the local service before trying again.";
+}
 
 export type ProviderVisualPhase =
   | "discovering"
@@ -17,17 +26,24 @@ export interface ProviderPresentation {
   detail: string;
   busy: boolean;
 }
-const providerName = (id?: string) =>
-  id === "lm-studio" ? "LM Studio" : id === "ollama" ? "Ollama" : id;
+export const providerDisplayName = (id?: string) =>
+  id === "lm-studio"
+    ? "LM Studio"
+    : id === "ollama"
+      ? "Ollama"
+      : id === "fake"
+        ? "Synthetic test provider"
+        : id;
 
 /** Presentation only, after the reducer's correlation/session/terminal gates. */
 export function providerPresentation(state: UiState): ProviderPresentation {
-  const provider = providerName(
+  const provider = providerDisplayName(
     state.pendingProvider ??
       state.provider ??
       (state.providerCatalog.length === 1 ? state.providerCatalog[0].id : undefined),
   );
   const model = state.pendingModel ?? state.model;
+  const unavailableReason = state.providerDiscovery.reason ?? state.selectionReason;
   let phase: ProviderVisualPhase, label: string, detail: string;
   if (state.applicationStopped) {
     phase = "stopped";
@@ -63,20 +79,24 @@ export function providerPresentation(state: UiState): ProviderPresentation {
       : "Checking installed and available models.";
   } else if (state.providerDiscovery.status === "failed") {
     phase = "failed";
-    label = state.model ? "Model change failed" : "Provider temporarily unavailable";
+    label = state.model ? "Model check failed" : "Provider temporarily unavailable";
     detail = state.model
-      ? "The confirmed model remains available. Retry or Rescan in Controls."
-      : "Retry or Rescan in Controls. Text controls remain available.";
+      ? "The previous selection is retained. Rescan in Controls to check readiness."
+      : (unavailableReason ?? "Retry or Rescan in Controls. Text controls remain available.");
   } else if (state.provider && state.model) {
     phase = "ready";
-    label = "Model ready";
-    detail = `${provider} · ${state.model}`;
+    label = state.provider === "openai-compatible" ? "Model available" : "Model ready";
+    detail = `${providerDisplayName(state.provider)} · ${state.model}`;
   } else if (
     state.startupLifecycle === "blocked" ||
     state.startupLifecycle === "waiting_for_model_choice"
   ) {
     const unloaded = state.providerDiscovery.modelUnloaded === true;
-    phase = unloaded || state.providerDiscovery.status === "available" ? "unloaded" : "failed";
+    const requestedAlias = state.desiredProvider === "openai-compatible" && state.desiredModel;
+    phase =
+      unloaded || (state.providerDiscovery.status === "available" && !requestedAlias)
+        ? "unloaded"
+        : "failed";
     label = unloaded
       ? "Model unloaded"
       : phase === "unloaded"
@@ -85,7 +105,8 @@ export function providerPresentation(state: UiState): ProviderPresentation {
     detail =
       phase === "unloaded"
         ? "Load the selected model or choose another in Controls."
-        : "Loading failed or no usable model is ready. Retry or Rescan in Controls.";
+        : (unavailableReason ??
+          "Loading failed or no usable model is ready. Retry or Rescan in Controls.");
   } else {
     phase = "discovering";
     label = "Discovering providers";

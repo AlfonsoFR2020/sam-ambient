@@ -56,9 +56,10 @@ def test_owned_service_readiness_and_cleanup(installation, monkeypatch, mode):
         stt = WhisperCppServerSTT()
         probes = 0
 
-        async def ready():
+        async def ready(*, allow_loading=False):
             nonlocal probes
             probes += 1
+            assert allow_loading == (probes == 2)
             if probes > 1 and mode == "timeout":
                 await asyncio.Event().wait()
             if probes > 1 and mode == "cancel":
@@ -116,6 +117,9 @@ def test_missing_or_invalid_assets_name_expected_path(installation, monkeypatch,
             with pytest.raises(SpeechRecognitionUnavailable) as failure:
                 await stt.ensure_ready(root)
             assert str(target) in str(failure.value)
+            assert asset in failure.value.startup_status
+            assert ("invalid header" if invalid else "missing") in failure.value.startup_status
+            assert str(root) not in failure.value.startup_status
             spawn.assert_not_called()
         finally:
             await stt.aclose()
@@ -142,7 +146,8 @@ def test_unready_or_unrelated_service_is_left_untouched(tmp_path, monkeypatch, s
     asyncio.run(scenario())
 
 
-def test_unavailable_stt_keeps_text_runtime_available(tmp_path, monkeypatch, caplog):
+@pytest.mark.parametrize("url", [None, "http://remote.invalid:8080", "http://127.0.0.1:bad"])
+def test_unavailable_stt_keeps_text_runtime_available(tmp_path, monkeypatch, caplog, url):
     from sam_ambient import cli
 
     async def scenario():
@@ -158,13 +163,15 @@ def test_unavailable_stt_keeps_text_runtime_available(tmp_path, monkeypatch, cap
             ),
             aclose=AsyncMock(),
         )
-        monkeypatch.setattr(cli, "WhisperCppServerSTT", lambda **kwargs: stt)
+        if url is None:
+            monkeypatch.setattr(cli, "WhisperCppServerSTT", lambda **kwargs: stt)
 
         def forbidden_capture():
             raise AssertionError("unavailable STT must not start microphone capture")
 
         monkeypatch.setattr(cli, "SoundDeviceCapture", forbidden_capture)
         runtime = SimpleNamespace(
+            cleanup_status=SimpleNamespace(state=SimpleNamespace(value="completed")),
             start=AsyncMock(),
             close=AsyncMock(),
             serve_forever=AsyncMock(),
@@ -178,6 +185,9 @@ def test_unavailable_stt_keeps_text_runtime_available(tmp_path, monkeypatch, cap
 
         def create_runtime(*args, **kwargs):
             assert kwargs["voice"] is None
+            status = args[1].stt_status
+            assert status.startswith("Unavailable: ")
+            assert "expected-path" not in status and (url is None or url not in status)
             return runtime
 
         monkeypatch.setattr(cli, "SamRuntime", create_runtime)
@@ -186,13 +196,73 @@ def test_unavailable_stt_keeps_text_runtime_available(tmp_path, monkeypatch, cap
             await awaitable
 
         monkeypatch.setattr(cli, "serve_until_stop", serve)
-        args = cli.build_parser().parse_args(["runtime", "--root", str(tmp_path), "--no-tts"])
+        argv = ["runtime", "--root", str(tmp_path), "--no-tts"]
+        if url is not None:
+            argv.extend(("--stt-url", url))
+        args = cli.build_parser().parse_args(argv)
         assert await cli.run_runtime(args) == 0
         runtime.start.assert_awaited_once()
         runtime.serve_forever.assert_awaited_once()
         runtime.close.assert_awaited_once()
-        stt.aclose.assert_awaited_once()
-        assert "expected-path" in caplog.text
+        if url is None:
+            stt.aclose.assert_awaited_once()
+        assert "expected-path" not in caplog.text
+        assert url is None or url not in caplog.text
         assert "text input remains available" in caplog.text
+
+    asyncio.run(scenario())
+
+
+def test_owned_service_can_report_loading_before_healthy(installation, monkeypatch):
+    async def scenario():
+        root, _, _ = installation
+        process = SimpleNamespace(pid=123, returncode=None, wait=AsyncMock(return_value=0))
+
+        def terminate():
+            process.returncode = 0
+
+        process.terminate = terminate
+        spawn = AsyncMock(return_value=process)
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+        probes = []
+
+        def probe(request):
+            assert request.url.path == "/health"
+            probes.append(request)
+            if len(probes) == 1:
+                raise httpx.ConnectError("synthetic connection refusal", request=request)
+            if len(probes) == 2:
+                return httpx.Response(503, json={"status": "loading model"})
+            return httpx.Response(200, json={"status": "ok"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(probe)) as client:
+            stt = WhisperCppServerSTT(client=client)
+            try:
+                await stt.ensure_ready(root)
+                assert len(probes) == 3
+                spawn.assert_awaited_once()
+                assert process.returncode is None
+            finally:
+                await stt.aclose()
+            assert process.returncode == 0
+
+    asyncio.run(scenario())
+
+
+def test_unreachable_custom_service_does_not_fall_back_to_workspace(tmp_path, monkeypatch):
+    async def scenario():
+        spawn = AsyncMock()
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+
+        def probe(request):
+            assert request.url.port == 18080
+            raise httpx.ConnectError("synthetic refusal", request=request)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(probe)) as client:
+            stt = WhisperCppServerSTT(base_url="127.0.0.1:18080", client=client)
+            with pytest.raises(SpeechRecognitionUnavailable) as failure:
+                await stt.ensure_ready(tmp_path)
+            assert "configured endpoint" in failure.value.startup_status
+            spawn.assert_not_called()
 
     asyncio.run(scenario())

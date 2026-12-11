@@ -250,7 +250,11 @@ describe("visual engine lifecycle", () => {
     engine.configure({ quality: "high", deviceProfile: "high_end" });
     engine.configure({ deviceProfile: "mobile_2020" });
 
-    expect(particleBudgets).toEqual([12, 64, 12]);
+    expect(particleBudgets).toEqual([
+      RENDER_BUDGETS.low.particles,
+      RENDER_BUDGETS.high.particles,
+      RENDER_BUDGETS.low.particles,
+    ]);
     expect(disposed).toBe(2);
     engine.dispose();
   });
@@ -539,19 +543,33 @@ describe("visual engine lifecycle", () => {
     due[1](70);
     expect(renders).toBe(2);
     expect(callbacks.size).toBe(0);
+    const initialOrientation = engine.diagnosticSnapshot().quaternion;
+    now = 75;
+    engine.beginInteraction(100, 100);
+    engine.moveInteraction(160, 130);
+    engine.endInteraction();
+    const draggedOrientation = engine.diagnosticSnapshot().quaternion;
+    expect(draggedOrientation).not.toEqual(initialOrientation);
+    expect(renders).toBe(2);
+    const dragFrame = callbacks.entries().next().value as [number, FrameRequestCallback];
+    callbacks.delete(dragFrame[0]);
+    dragFrame[1](140);
+    expect(renders).toBe(3);
+    expect(engine.diagnosticSnapshot().quaternion).toEqual(draggedOrientation);
+    expect(callbacks.size).toBe(0);
     now = 1_000;
     engine.update({
       ...input,
       sequence: input.sequence + 2,
       interaction: { ...input.interaction, foreground: "speaking", speaking: true },
     });
-    expect(renders).toBe(3);
+    expect(renders).toBe(4);
     for (const timestamp of [1_067, 1_134, 1_201]) {
       const transition = callbacks.entries().next().value as [number, FrameRequestCallback];
       callbacks.delete(transition[0]);
       transition[1](timestamp);
     }
-    expect(renders).toBe(6);
+    expect(renders).toBe(7);
     expect(callbacks.size).toBe(0);
     engine.dispose();
   });
@@ -631,6 +649,61 @@ describe("visual engine lifecycle", () => {
     callbacks.delete(pending[0]);
     pending[1](100);
     expect(renders).toBe(1);
+    expect(callbacks.size).toBe(0);
+    engine.dispose();
+  });
+
+  it("bounds acknowledged retirement animation and never draws while hidden", () => {
+    let now = 0,
+      nextFrame = 0;
+    const radii: number[] = [],
+      callbacks = new Map<number, FrameRequestCallback>();
+    const engine = new VisualEngine({
+      createCanvas: fakeCanvas,
+      backendFactory: (_canvas, kind, budget, settings, _seed, motion) => {
+        let latest: VisualInputV1 | undefined;
+        return {
+          kind,
+          update(input) {
+            latest = input;
+          },
+          configure() {},
+          resize() {},
+          setObjectOrientation() {},
+          render(timestamp) {
+            if (latest) radii.push(motion.evaluate(latest, timestamp, settings, budget).radius);
+          },
+          dispose() {},
+        };
+      },
+      requestFrame: (callback) => {
+        callbacks.set(++nextFrame, callback);
+        return nextFrame;
+      },
+      cancelFrame: (handle) => callbacks.delete(handle),
+      clock: () => now,
+    });
+    engine.mount(fakeHost());
+    engine.setVisible(false);
+    const input = readyInput();
+    engine.update({
+      ...input,
+      sequence: input.sequence + 1,
+      interaction: {
+        ...input.interaction,
+        availability: "stopped",
+        presence: { phase: "retiring", key: "quit-ack" },
+      },
+    });
+    expect(radii).toHaveLength(0);
+    engine.setVisible(true);
+    for (now = 100; now <= 1200; now += 100) {
+      const pending = [...callbacks.entries()];
+      callbacks.clear();
+      for (const [, callback] of pending) callback(now);
+    }
+    expect(radii.length).toBeGreaterThan(1);
+    expect(radii.at(-1)).toBeLessThan(radii[0]);
     expect(callbacks.size).toBe(0);
     engine.dispose();
   });

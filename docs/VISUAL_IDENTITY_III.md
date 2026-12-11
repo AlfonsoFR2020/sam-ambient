@@ -71,11 +71,11 @@ recolored. Optical views hold body, color and light clocks fixed while yaw and
 curl phase vary. Behavior views run the existing adapter/motion path with synthetic
 inputs. They do not claim live speech recognition or synthesis.
 
-- [Body / Identity II / current film / neutral, three orientations](evidence/visual-identity-III/optical-comparison.png)
-- [Before/after curl phases, 0 / 6 / 12 seconds](evidence/visual-identity-III/curl-phases.png)
-- [Idle / Listening / Thinking / Speaking temporal sheet](evidence/visual-identity-III/behavior-contact.png)
-- [Low / Medium / High, identical camera and states](evidence/visual-identity-III/quality-contact.png)
-- [Machine-readable measurements and LF-normalized source hashes](evidence/visual-identity-III/measurements.json)
+- Body / Identity II / current film / neutral, three orientations
+- Before/after curl phases, 0 / 6 / 12 seconds
+- Idle / Listening / Thinking / Speaking temporal sheet
+- Low / Medium / High, identical camera and states
+- Machine-readable measurements and LF-normalized source hashes
 
 Codex inspection finds quieter lifted pigment regions and clearer diagonal fold
 boundaries in normal color. Some orientations still read as wrapping bands rather
@@ -143,8 +143,8 @@ real launch was performed.
 Consequently no live inference, Low/Medium/High switching, fullscreen, speech,
 draw cadence, heap or GPU measurements were captured. The retained masked normal
 window screenshot is an observation only, not High/fullscreen acceptance.
-[Sanitized events/ownership](evidence/visual-identity-III/runtime-evidence.json)
-and [content-masked source window](evidence/visual-identity-III/source-window-observation.png).
+Sanitized events/ownership
+and content-masked source window.
 
 Sam classified the serving endpoint as already running and preserved it despite
 the stopped preflight. This cold CLI/desktop timing discrepancy is recorded, not
