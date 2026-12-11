@@ -243,11 +243,9 @@ class OllamaProvider(LLMProvider):
                         raise ProviderResponseError("Ollama reported a stream error")
                     if chunk.get("done") is True:
                         reason = chunk.get("done_reason")
-                        if reason is not None and (
-                            not isinstance(reason, str)
-                            or not reason.strip()
-                            or reason in {"error", "cancelled", "canceled", "load", "unload"}
-                        ):
+                        if reason == "length":
+                            raise ProviderResponseError("Ollama reached its response token limit")
+                        if reason is not None and reason != "stop":
                             raise ProviderResponseError("Ollama did not finish the chat response")
                     message = chunk.get("message")
                     if isinstance(message, dict):

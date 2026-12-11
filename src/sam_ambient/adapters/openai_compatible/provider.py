@@ -244,6 +244,7 @@ class OpenAICompatibleProvider(LLMProvider):
         body.update(self.generation.request_options(self.id))
 
         saw_completion = False
+        saw_tool_delta = False
         saw_usable_output = False
         pending_text = ""
         usage: Mapping[str, Any] = {}
@@ -303,6 +304,7 @@ class OpenAICompatibleProvider(LLMProvider):
                                     if isinstance(tool_calls, list):
                                         for tool_call in tool_calls:
                                             if isinstance(tool_call, dict):
+                                                saw_tool_delta = True
                                                 if not saw_usable_output:
                                                     saw_usable_output = True
                                                     content_deadline.reschedule(None)
@@ -311,23 +313,25 @@ class OpenAICompatibleProvider(LLMProvider):
                                                     payload=tool_call,
                                                 )
                                 reason = choice.get("finish_reason")
-                                if reason == "length":
+                                if reason in ("length", "max_tokens"):
                                     raise ProviderResponseError(
                                         f"{self.id} reached its response token limit"
                                     )
-                                if isinstance(reason, str) and reason in {
+                                if reason in (
                                     "content_filter",
                                     "error",
                                     "cancelled",
                                     "canceled",
-                                }:
+                                ):
                                     raise ProviderResponseError(
                                         f"{self.id} did not finish the response"
                                     )
                                 if reason is not None:
-                                    if not isinstance(reason, str) or not reason.strip():
+                                    if reason != "stop" and not (
+                                        reason == "tool_calls" and saw_tool_delta
+                                    ):
                                         raise ProviderResponseError(
-                                            f"{self.id} returned an invalid finish reason"
+                                            f"{self.id} returned an unsupported finish reason"
                                         )
                                     saw_completion = True
                 except TimeoutError as error:
