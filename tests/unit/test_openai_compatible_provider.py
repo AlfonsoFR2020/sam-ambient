@@ -54,6 +54,8 @@ class FakeTransport:
         del method, url, body, timeout_s
         self.headers.append(headers)
         cancellation.raise_if_cancelled()
+        reasoning = {"choices": [{"delta": {"reasoning_content": "Private scratch reasoning"}}]}
+        yield f"data: {json.dumps(reasoning)}"
         yield f"data: {json.dumps({'choices': [{'delta': {'content': 'Hi'}}]})}"
         terminal = {"choices": [{"delta": {}, "finish_reason": self.finish_reason}]}
         yield f"data: {json.dumps(terminal)}"
@@ -61,23 +63,24 @@ class FakeTransport:
         yield "data: [DONE]"
 
 
-def test_token_limit_does_not_complete_a_partial_reply() -> None:
+@pytest.mark.parametrize("reason", ["length", "max_tokens", "tool_calls", "unsupported_end"])
+def test_incomplete_or_unsupported_terminal_does_not_complete_a_partial_reply(reason) -> None:
     async def scenario() -> None:
         provider = OpenAICompatibleProvider(
             provider_id="compatible",
             base_url="https://example.invalid/v1",
-            transport=FakeTransport(finish_reason="length"),
+            transport=FakeTransport(finish_reason=reason),
         )
         events = []
-        with pytest.raises(ProviderResponseError, match="response token limit"):
+        with pytest.raises(ProviderResponseError, match=r"response token limit|unsupported finish"):
             async for event in provider.stream_chat(
                 [Message(MessageRole.USER, "fixture turn")],
                 (),
                 model="compatible-model",
                 cancellation=CancellationToken(),
             ):
-                events.append(event.kind)
-        assert events == [ModelEventKind.TEXT_DELTA]
+                events.append((event.kind, event.text))
+        assert events == [(ModelEventKind.TEXT_DELTA, "Hi")]
 
     asyncio.run(scenario())
 

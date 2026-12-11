@@ -194,17 +194,18 @@ def test_truncated_native_stream_is_rejected() -> None:
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("reason", ["error", "cancelled", "load", "unload", True])
+@pytest.mark.parametrize("reason", ["length", "error", "cancelled", "load", "unload", True])
 def test_non_chat_terminal_does_not_complete_partial_output(reason) -> None:
     async def scenario() -> None:
         transport = FakeTransport()
         transport.stream = [
+            json.dumps({"message": {"thinking": "Private scratch reasoning"}, "done": False}),
             json.dumps({"message": {"content": "partial"}, "done": False}),
             json.dumps({"done": True, "done_reason": reason}),
         ]
         provider = OllamaProvider(transport=transport)
         events = []
-        with pytest.raises(ProviderResponseError, match="did not finish"):
+        with pytest.raises(ProviderResponseError, match=r"did not finish|response token limit"):
             async for event in provider.stream_chat(
                 [Message(MessageRole.USER, "fixture turn")],
                 (),
