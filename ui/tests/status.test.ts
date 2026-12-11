@@ -1,8 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { resetUiState } from "../src/state/reducer";
-import { statusPresentation } from "../src/status";
+import { startupCardVisible, statusPresentation } from "../src/status";
 
 describe("plain-language runtime status", () => {
+  it("keeps a returning window quiet during reconnect but reopens actionable setup", () => {
+    const connecting = { ...resetUiState(), connection: "connecting" as const };
+    expect(startupCardVisible(connecting, false, false, false)).toBe(true);
+    expect(startupCardVisible(connecting, true, false, false)).toBe(false);
+    const ready = {
+      ...connecting,
+      connection: "connected" as const,
+      sessionId: "session",
+      provider: "ollama",
+      model: "local-chat",
+      startupLifecycle: "ready_transition" as const,
+      providerDiscovery: { status: "available" as const },
+    };
+    expect(startupCardVisible(ready, true, false, false)).toBe(false);
+    expect(startupCardVisible(ready, true, true, true)).toBe(true);
+    const blocked = {
+      ...ready,
+      model: undefined,
+      startupLifecycle: "blocked" as const,
+      providerDiscovery: { status: "failed" as const },
+    };
+    expect(startupCardVisible(blocked, true, false, false)).toBe(true);
+    expect(startupCardVisible(blocked, true, true, false)).toBe(false);
+    expect(statusPresentation(blocked).notice).toMatch(/needed for replies/i);
+  });
+
   it("describes truthful startup and reconnect states", () => {
     expect(statusPresentation({ ...resetUiState(), connection: "connecting" })).toMatchObject({
       label: "Starting Sam",
@@ -64,6 +90,18 @@ describe("plain-language runtime status", () => {
     ).toHaveLength(0);
   });
 
+  it("explains a failed provider check despite retaining the previous selection", () => {
+    expect(
+      statusPresentation({
+        ...resetUiState(),
+        connection: "connected",
+        sessionId: "session",
+        model: "previous",
+        providerDiscovery: { status: "failed" },
+      }).notice,
+    ).toMatch(/previous selection is retained/);
+  });
+
   it("keeps protocol wording out of the primary startup notice", () => {
     const status = statusPresentation({
       ...resetUiState(),
@@ -83,6 +121,7 @@ describe("plain-language runtime status", () => {
       pendingModel: "local-chat",
     });
     expect(status.notice).toBe("Loading local-chat…");
+    expect(status.label).toBe("Loading local-chat");
     expect(status.limitations).toHaveLength(1);
   });
 });

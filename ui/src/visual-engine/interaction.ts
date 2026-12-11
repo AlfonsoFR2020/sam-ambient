@@ -52,9 +52,18 @@ export class OrbInteraction {
     return dx !== 0 || dy !== 0;
   }
 
-  end(reducedMotion = false, motionScale = 1): void {
+  end(reducedMotion = false, motionScale = 1, nowMs = this.lastMs): void {
+    if (reducedMotion || motionScale <= 0) {
+      this.cancel();
+      return;
+    }
+    if (!this.dragging) return;
     this.dragging = false;
-    if (reducedMotion || motionScale <= 0) this.stop();
+    const idleMs = Math.max(0, nowMs - this.lastMs);
+    // A resting finger or mouse must not launch the Orb with its old velocity.
+    const retained = 1 - clamp((idleMs - 35) / 110, 0, 1);
+    this.velocityX *= retained;
+    this.velocityY *= retained;
   }
 
   cancel(): void {

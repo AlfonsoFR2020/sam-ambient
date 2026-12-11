@@ -145,19 +145,19 @@ sampling/warmth and are context, not a controlled speedup/slowdown calculation.
 
 ## Comparable evidence
 
-- [Before/new/neutral/isolated membrane](evidence/visual-identity-II/membrane-comparison.png):
+- Before/new/neutral/isolated membrane:
   same 720 px, DPR 1, camera, seed and 0 s frame; baseline is 49e03d5.
-- [Geometric flex clip](evidence/visual-identity-II/membrane-flex.gif): 24 frames,
+- Geometric flex clip: 24 frames,
   500 ms each, one play; no time compression or false loop seam. Body, color and
   light held fixed while the actual membrane phase advances. The 0/12 s mask
   changes at 4,005 silhouette pixels; this supports geometric motion only.
-- [Behavior contact sheet](evidence/visual-identity-II/behavior-contact.png): identical
+- Behavior contact sheet: identical
   presentation for idle/listening/working/speaking at 160/420/760/1,200 ms.
-- [Tier contact sheet](evidence/visual-identity-II/quality-contact.png): same seed,
+- Tier contact sheet: same seed,
   field, state and presentation; smoother edges/folds and High satin response.
-- [High depth comparison](evidence/visual-identity-II/depth-comparison.png) isolates
+- High depth comparison isolates
   the compositing change from geometry/material/settings changes.
-- [Machine-readable samples/provenance](evidence/visual-identity-II/measurements.json)
+- Machine-readable samples/provenance
   contains normalized source hashes, actual backing sizes, resource counts and all
   timing results. Raw PNGs are generated in ignored `.tmp`, not permanent large media.
 

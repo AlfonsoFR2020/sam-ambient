@@ -17,6 +17,8 @@ from sam_ambient.core.protocol.local_control import (
     LocalControlResult,
 )
 from sam_ambient.core.protocol.models import (
+    PRIVATE_CONTROL_COMMANDS,
+    PRIVATE_CONVERSATION_COMMANDS,
     ControlCommand,
     ControlCommandType,
     EventType,
@@ -48,6 +50,9 @@ class CoreControlBindings:
     set_tts_output_enabled: SetEnabled
     cancel_active: CancelActive
     submit_user_message: SubmitUserMessage | None = None
+    submit_attached_message: (
+        Callable[[str, ControlCommand, OwnerConnection], Awaitable[None]] | None
+    ) = None
     resolve_tool_approval: ResolveToolApproval | None = None
     revoke_capabilities: RevokeCapabilities | None = None
     refresh_providers: RefreshProviders | None = None
@@ -60,6 +65,20 @@ class CoreControlBindings:
     execute_local_control: ExecuteLocalControl | None = None
     execute_capability: Callable[[ControlCommand, OwnerConnection], Awaitable[None]] | None = None
     cancel_capability: Callable[[ControlCommand, OwnerConnection], Awaitable[bool]] | None = None
+    review_capability: Callable[[ControlCommand, OwnerConnection], Awaitable[bool]] | None = None
+    set_voice_input_mode: Callable[[str, str | None], Awaitable[Mapping[str, object]]] | None = None
+    set_interruption_policy: (
+        Callable[[ControlCommand, OwnerConnection], Awaitable[Mapping[str, object]]] | None
+    ) = None
+    push_to_talk: (
+        Callable[[ControlCommand, OwnerConnection], Awaitable[Mapping[str, object]]] | None
+    ) = None
+    conversation_control: (
+        Callable[[ControlCommand, OwnerConnection], Awaitable[Mapping[str, object]]] | None
+    ) = None
+    connection_profiles: (
+        Callable[[ControlCommand, OwnerConnection], Awaitable[Mapping[str, object]]] | None
+    ) = None
 
 
 class ControlDispatcher:
@@ -133,6 +152,16 @@ class ControlDispatcher:
                     {"error": str(error)[:500], "status": "rejected"},
                 )
             self._history[key] = event
+            # Private text replies use a small window within the existing dedup ledger.
+            # History browsing must not retain 256 full transcript pages in memory.
+            if command.type in PRIVATE_CONTROL_COMMANDS:
+                reads = [
+                    k
+                    for k, v in self._history.items()
+                    if v.payload.get("command_type") in PRIVATE_CONTROL_COMMANDS
+                ]
+                for old_key in reads[:-8]:
+                    del self._history[old_key]
             while len(self._history) > self._max_history:
                 self._history.popitem(last=False)
             return event
@@ -142,9 +171,21 @@ class ControlDispatcher:
     ) -> ProtocolEvent:
         command_type = ControlCommandType(command.type)
         payload: dict[str, object] = {"status": "applied"}
-        if command_type in {
+        if command_type is ControlCommandType.INTERRUPTION_POLICY_SET:
+            if owner_connection is None or not owner_connection.active:
+                raise ValueError("authenticated owner connection required")
+            if set(command.payload) != {"policy"} or command.payload["policy"] not in (
+                "standard",
+                "explicit_only",
+            ):
+                raise ValueError("unsupported interruption policy")
+            if self._bindings.set_interruption_policy is None:
+                raise ValueError("interruption policy unavailable")
+            payload.update(await self._bindings.set_interruption_policy(command, owner_connection))
+        elif command_type in {
             ControlCommandType.CAPABILITY_EXECUTE,
             ControlCommandType.CAPABILITY_CANCEL,
+            ControlCommandType.CAPABILITY_REVIEW,
         }:
             if owner_connection is None or not owner_connection.active:
                 raise ValueError("authenticated owner connection required")
@@ -155,7 +196,7 @@ class ControlDispatcher:
                     raise ValueError("capability surface unavailable")
                 await self._bindings.execute_capability(command, owner_connection)
                 payload["request_id"] = command.command_id
-            else:
+            elif command_type is ControlCommandType.CAPABILITY_CANCEL:
                 if set(command.payload) != {"request_id"}:
                     raise ValueError("capability cancellation requires request_id")
                 if self._bindings.cancel_capability is None:
@@ -163,6 +204,52 @@ class ControlDispatcher:
                 payload["cancel_requested"] = await self._bindings.cancel_capability(
                     command, owner_connection
                 )
+            else:
+                if set(command.payload) != {"request_id", "review_id", "approved"}:
+                    raise ValueError("capability review requires exact typed fields")
+                review = self._bindings.review_capability
+                if review is None or not await review(command, owner_connection):
+                    raise ValueError("capability review is not pending for this connection")
+                payload["approved"] = command.payload["approved"]
+        elif command_type in {
+            *PRIVATE_CONVERSATION_COMMANDS,
+            ControlCommandType.CONVERSATION_SELECT,
+            ControlCommandType.CONVERSATION_LAUNCH_POLICY_SET,
+        }:
+            if owner_connection is None or not owner_connection.active:
+                raise ValueError("authenticated owner connection required")
+            if self._bindings.conversation_control is None:
+                raise ValueError("conversation controls unavailable")
+            payload.update(await self._bindings.conversation_control(command, owner_connection))
+        elif command_type is ControlCommandType.CONNECTION_PROFILES:
+            if owner_connection is None or not owner_connection.active:
+                raise ValueError("authenticated owner connection required")
+            if self._bindings.connection_profiles is None:
+                raise ValueError("connection profiles unavailable")
+            payload.update(await self._bindings.connection_profiles(command, owner_connection))
+        elif command_type in {
+            ControlCommandType.VOICE_INPUT_MODE_SET,
+            ControlCommandType.PUSH_TO_TALK,
+        }:
+            if owner_connection is None or not owner_connection.active:
+                raise ValueError("authenticated owner connection required")
+            if command_type is ControlCommandType.VOICE_INPUT_MODE_SET:
+                if set(command.payload) != {"mode"} or command.payload["mode"] not in (
+                    "ordinary",
+                    "push_to_talk",
+                ):
+                    raise ValueError("voice input mode requires ordinary or push_to_talk")
+                if self._bindings.set_voice_input_mode is None:
+                    raise ValueError("voice input mode unavailable")
+                payload.update(
+                    await self._bindings.set_voice_input_mode(
+                        command.payload["mode"], command.session_id
+                    )
+                )
+            else:
+                if self._bindings.push_to_talk is None:
+                    raise ValueError("push-to-talk unavailable")
+                payload.update(await self._bindings.push_to_talk(command, owner_connection))
         elif command_type is ControlCommandType.MICROPHONE_SET:
             enabled = self._required_bool(command, "enabled")
             await self._bindings.set_microphone_enabled(enabled)
@@ -192,9 +279,28 @@ class ControlDispatcher:
                 raise ValueError("user message requires non-blank payload.text")
             if len(text) > 4_000:
                 raise ValueError("user message exceeds 4000 characters")
-            if self._bindings.submit_user_message is None:
-                raise RuntimeError("user message submission is unavailable")
-            await self._bindings.submit_user_message(text.strip(), command)
+            attachment_fields = {
+                "workspace_result_id",
+                "workspace_result_ids",
+            } & command.payload.keys()
+            if attachment_fields:
+                if (
+                    len(attachment_fields) != 1
+                    or set(command.payload) != {"text", *attachment_fields}
+                    or owner_connection is None
+                    or not owner_connection.active
+                    or self._bindings.submit_attached_message is None
+                ):
+                    raise ValueError(
+                        "Workspace attachment requires the current authenticated owner"
+                    )
+                await self._bindings.submit_attached_message(
+                    text.strip(), command, owner_connection
+                )
+            else:
+                if self._bindings.submit_user_message is None:
+                    raise RuntimeError("user message submission is unavailable")
+                await self._bindings.submit_user_message(text.strip(), command)
         elif command_type in {ControlCommandType.TOOL_APPROVE, ControlCommandType.TOOL_DENY}:
             if not command.tool_call_id:
                 raise ValueError("tool approval requires tool_call_id")

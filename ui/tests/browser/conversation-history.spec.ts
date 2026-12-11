@@ -6,6 +6,9 @@ test("committed history formats answers and follows only while reading newest", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/?transport=browser");
+  const toggle = page.getByRole("button", { name: "History", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
   const emit = async (
     type: string,
     ms: number,
@@ -66,14 +69,14 @@ test("committed history formats answers and follows only while reading newest", 
   await expect(history.locator(".transcript__line--assistant .transcript__content")).toContainText(
     "Second point",
   );
-  await expect(history.locator(".transcript__delivery")).toHaveText("Speech stopped");
+  await expect(history.locator(".transcript__delivery")).toHaveText("Saved text · speech stopped");
   await expect(
     history.locator(".transcript__line--assistant .transcript__content"),
   ).not.toContainText("Speech stopped");
   await emit("model.completed", 8, { text: "Late replacement" }, "typed", "g1");
   await expect(history).not.toContainText("Late replacement");
 
-  for (let index = 0; index < 30; index += 1)
+  for (let index = 0; index < 56; index += 1)
     await emit(
       "turn.committed",
       9 + index,
@@ -93,21 +96,31 @@ test("committed history formats answers and follows only while reading newest", 
       return maximum - top;
     })
     .toBeLessThan(36);
-  expect((await measure()).overflow).toBe("scroll");
+  expect((await measure()).overflow).toBe("auto");
 
   await history.evaluate((node) => {
     node.scrollTop = 0;
     node.dispatchEvent(new Event("scroll", { bubbles: true }));
   });
-  await emit("turn.committed", 50, { role: "user", text: "While reading older items" }, "turn-up");
-  await expect(history).toContainText("While reading older items");
+  await emit("turn.committed", 80, { role: "user", text: "While reading older items" }, "turn-up");
+  await expect(history.getByText("Newer messages available.")).toBeAttached();
+  await expect(history.getByRole("button", { name: "Latest messages" })).toBeInViewport();
+  await expect(history).not.toContainText("While reading older items");
   expect((await measure()).top).toBeLessThan(36);
+  await toggle.click();
+  await expect(history).toBeHidden();
+  await toggle.click();
+  expect((await measure()).top).toBeLessThan(36);
+  await history.getByRole("button", { name: "Earlier messages" }).click();
+  await expect(history).toContainText("Actual voice request");
+  await expect(history).toBeFocused();
+  expect((await measure()).top).toBeLessThan(2);
+  await history.getByRole("button", { name: "Newer messages" }).click();
+  expect((await measure()).top).toBeLessThan(2);
 
-  await history.evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-    node.dispatchEvent(new Event("scroll", { bubbles: true }));
-  });
-  await emit("turn.committed", 51, { role: "user", text: "Follow newest again" }, "turn-bottom");
+  await history.getByRole("button", { name: "Latest messages" }).click();
+  await expect(history).toContainText("While reading older items");
+  await emit("turn.committed", 81, { role: "user", text: "Follow newest again" }, "turn-bottom");
   await expect(history).toContainText("Follow newest again");
   await expect
     .poll(async () => {

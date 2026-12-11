@@ -24,6 +24,7 @@ from sam_ambient.core.voice import (
     Transcript,
     VoiceStreamContext,
 )
+from sam_ambient.core.voice.recognition import recognition_language
 
 DEFAULT_WHISPER_CPP_URL = "http://127.0.0.1:8080"
 log = logging.getLogger(__name__)
@@ -34,7 +35,11 @@ class SpeechRecognitionError(RuntimeError):
 
 
 class SpeechRecognitionUnavailable(SpeechRecognitionError):
-    pass
+    def __init__(
+        self, message: str, *, startup_status: str = "recognition service unavailable"
+    ) -> None:
+        super().__init__(message)
+        self.startup_status = startup_status
 
 
 class SpeechRecognitionTimeout(SpeechRecognitionError):
@@ -47,6 +52,15 @@ class SpeechRecognitionProtocolError(SpeechRecognitionError):
 
 class SpeechAudioLimitExceeded(SpeechRecognitionError):
     pass
+
+
+def _valid_probability(value: object) -> bool:
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and 0 <= value <= 1
+        and math.isfinite(value)
+    )
 
 
 def normalize_whisper_cpp_url(value: str) -> str:
@@ -73,14 +87,20 @@ def _local_assets(root: Path) -> tuple[Path, Path]:
     root = root.resolve()
     executable = root / ".sam/runtime/whisper-b4938/Release/whisper-server.exe"
     model = root / ".sam/models/ggml-base.bin"
-    for path, magic in ((executable, b"MZ"), (model, b"lmgg")):
+    for label, path, magic in (("executable", executable, b"MZ"), ("model", model, b"lmgg")):
         try:
             with path.open("rb") as stream:
                 valid = stream.read(len(magic)) == magic
         except OSError as error:
-            raise SpeechRecognitionUnavailable(f"STT asset missing/unreadable: {path}") from error
+            raise SpeechRecognitionUnavailable(
+                f"STT asset missing/unreadable: {path}",
+                startup_status=f"Whisper.cpp {label} missing or unreadable in this workspace",
+            ) from error
         if not valid:
-            raise SpeechRecognitionUnavailable(f"STT asset has invalid header: {path}")
+            raise SpeechRecognitionUnavailable(
+                f"STT asset has invalid header: {path}",
+                startup_status=f"Whisper.cpp {label} has an invalid header in this workspace",
+            )
     return executable, model
 
 
@@ -121,16 +141,23 @@ class WhisperCppServerSTT:
             raise ValueError("timeout_s must be positive")
         if max_response_bytes <= 0 or max_audio_seconds <= 0:
             raise ValueError("STT size limits must be positive")
-        if not preferred_languages or any(
-            not code.isalpha() or len(code) not in (2, 3) for code in preferred_languages
-        ):
+        if not preferred_languages:
             raise ValueError("preferred languages must be language codes")
         if not 0.5 <= language_confidence <= 1.0:
             raise ValueError("language confidence must be between 0.5 and 1")
-        self._preferred_languages = preferred_languages
+        self._preferred_languages = tuple(
+            recognition_language(code, allow_auto=False) for code in preferred_languages
+        )
         self._language_confidence = language_confidence
         self._recent_language: str | None = None
+        self._fallback_language: str | None = None
+        self._recognition_epoch = 0
         self.base_url = normalize_whisper_cpp_url(base_url)
+        # Validate the HTTP client's URL before allocating a client or probing it.
+        try:
+            httpx.URL(self.base_url)
+        except httpx.InvalidURL as error:
+            raise ValueError("invalid whisper.cpp URL") from error
         if not _is_loopback_url(self.base_url) and not allow_remote:
             raise ValueError(
                 "remote STT would export microphone audio; set allow_remote=True explicitly"
@@ -146,7 +173,7 @@ class WhisperCppServerSTT:
         self._max_audio_seconds = max_audio_seconds
         self._process: asyncio.subprocess.Process | None = None
 
-    async def _ready(self) -> bool:
+    async def _ready(self, *, allow_loading: bool = False) -> bool:
         try:
             async with self._client.stream(
                 "GET", f"{self.base_url}/health", timeout=0.5
@@ -156,36 +183,47 @@ class WhisperCppServerSTT:
                     raw.extend(chunk)
                     if len(raw) > 1024:
                         break
-                if response.status_code == 200 and len(raw) <= 1024:
+                status = None
+                if response.status_code in (200, 503) and len(raw) <= 1024:
                     try:
-                        if json.loads(raw).get("status") == "ok":
-                            return True
-                    except (ValueError, AttributeError):
+                        payload = json.loads(raw)
+                        if isinstance(payload, dict):
+                            status = payload.get("status")
+                    except ValueError:
                         pass
+                if response.status_code == 200 and status == "ok":
+                    return True
+                loading = response.status_code == 503 and status in ("loading", "loading model")
+                if loading and allow_loading:
+                    return False
                 raise SpeechRecognitionUnavailable(
-                    f"STT endpoint {self.base_url}/health is not ready "
-                    f"(HTTP {response.status_code}); existing service left untouched"
+                    f"STT health is not ready (HTTP {response.status_code}); "
+                    "existing service left untouched",
+                    startup_status="configured Whisper.cpp service is still loading its model"
+                    if loading
+                    else "configured endpoint did not report healthy Whisper.cpp status",
                 )
         except (httpx.ConnectError, httpx.ConnectTimeout):
             return False
         except httpx.RequestError as error:
             raise SpeechRecognitionUnavailable(
-                f"STT health request failed at {self.base_url}: {type(error).__name__}"
+                f"STT health request failed ({type(error).__name__})",
+                startup_status="could not verify Whisper.cpp health at the configured endpoint",
             ) from error
 
     async def ensure_ready(self, root: Path, *, startup_timeout_s: float = 8.0) -> None:
         """Reuse a healthy server; otherwise start only the known local installation."""
         if await self._ready():
-            log.info("STT ready at %s (existing service)", self.base_url)
+            log.info("STT ready (existing service)")
             return
         if self.base_url != DEFAULT_WHISPER_CPP_URL or os.name != "nt":
             raise SpeechRecognitionUnavailable(
-                f"STT server is not running at {self.base_url}; "
-                "start the configured whisper.cpp server"
+                "STT server is not reachable; start the configured whisper.cpp server",
+                startup_status="no Whisper.cpp service reachable at the configured endpoint",
             )
         executable, model = await asyncio.to_thread(_local_assets, root)
         try:
-            log.info("Starting existing whisper.cpp: model=%s endpoint=%s", model, self.base_url)
+            log.info("Starting workspace Whisper.cpp assets (Sam-owned service)")
             self._process = await asyncio.create_subprocess_exec(
                 str(executable),
                 "--model",
@@ -202,21 +240,21 @@ class WhisperCppServerSTT:
             )
             async with asyncio.timeout(startup_timeout_s):
                 while self._process.returncode is None:
-                    if await self._ready():
-                        log.info(
-                            "STT ready at %s (Sam-owned pid=%s)", self.base_url, self._process.pid
-                        )
+                    if await self._ready(allow_loading=True):
+                        log.info("STT ready (Sam-owned pid=%s)", self._process.pid)
                         return
                     await asyncio.sleep(0.1)
             raise SpeechRecognitionUnavailable(
-                f"whisper.cpp exited ({self._process.returncode}); check runtime/DLLs at "
-                f"{executable.parent} and model {model}"
+                f"Whisper.cpp exited ({self._process.returncode})",
+                startup_status="workspace Whisper.cpp exited; check runtime files and model",
             )
         except (TimeoutError, OSError) as error:
             await self._stop_owned_process()
             raise SpeechRecognitionUnavailable(
-                f"STT startup failed ({type(error).__name__}) at {self.base_url}; "
-                f"runtime={executable}, model={model}"
+                f"STT startup failed ({type(error).__name__})",
+                startup_status="workspace Whisper.cpp did not become healthy in time"
+                if isinstance(error, TimeoutError)
+                else "could not start workspace Whisper.cpp; check executable and runtime files",
             ) from error
         except BaseException:
             await self._stop_owned_process()
@@ -255,24 +293,33 @@ class WhisperCppServerSTT:
         language: str,
         cancellation: CancellationToken,
     ) -> Transcript:
+        cancellation.raise_if_cancelled()
+        language = recognition_language(language)
+        self._recognition_epoch += 1
+        epoch = self._recognition_epoch
+        recent_language = self._fallback_language or self._recent_language
         value = await self._request(wav_data, language=language, cancellation=cancellation)
+        cancellation.raise_if_cancelled()
         result = self._decode_transcript(json.dumps(value).encode())
-        if not result.text or language != "auto":
+        if not result.text:
+            return result
+        if language != "auto":
+            # Explicit owner choice can guide a later uncertain auto pass. It is
+            # separate from confirmed detection and cannot be set by a stale reply.
+            if epoch == self._recognition_epoch:
+                self._fallback_language = language
             return result
         probabilities = value.get("language_probabilities", {})
-        scores = (
-            {
-                code: score
-                for code, score in probabilities.items()
-                if isinstance(code, str)
-                and isinstance(score, int | float)
-                and not isinstance(score, bool)
-                and math.isfinite(score)
-                and 0 <= score <= 1
-            }
-            if isinstance(probabilities, dict)
-            else {}
-        )
+        scores = {}
+        if isinstance(probabilities, dict):
+            for code, probability in probabilities.items():
+                if not _valid_probability(probability):
+                    continue
+                try:
+                    code = recognition_language(code, allow_auto=False)
+                except (TypeError, ValueError):
+                    continue  # Untrusted labels must never become logs or future request fields.
+                scores[code] = max(probability, scores.get(code, 0))
         if not scores:  # Older servers may omit detection metadata; do not invent confidence.
             return result
         detected = max(scores, key=scores.get)
@@ -280,9 +327,14 @@ class WhisperCppServerSTT:
         selected = detected
         if confidence < self._language_confidence:
             preferred = max(self._preferred_languages, key=lambda code: scores.get(code, 0))
-            selected = self._recent_language or preferred
+            selected = recent_language or preferred
         duration = value.get("duration", 0)
-        if not isinstance(duration, int | float) or not math.isfinite(duration) or duration < 0:
+        if (
+            not isinstance(duration, int | float)
+            or isinstance(duration, bool)
+            or not 0 <= duration <= self._max_audio_seconds
+            or not math.isfinite(duration)
+        ):
             duration = 0
         log.info(
             "STT language=%s probability=%.2f selected=%s duration=%.2fs",
@@ -297,8 +349,13 @@ class WhisperCppServerSTT:
         cancellation.raise_if_cancelled()
         # A forced fallback is not new evidence. Only confident auto-detection may
         # change the conversational language, including languages outside preferences.
-        if result.text and confidence >= self._language_confidence:
+        if (
+            result.text
+            and confidence >= self._language_confidence
+            and epoch == self._recognition_epoch
+        ):
             self._recent_language = detected
+            self._fallback_language = detected
         return result
 
     @property
@@ -335,9 +392,9 @@ class WhisperCppServerSTT:
                             "whisper.cpp response exceeded configured size limit"
                         )
                 if response.status_code >= 400:
-                    detail = bytes(raw).decode("utf-8", errors="replace")[:500]
                     raise SpeechRecognitionUnavailable(
-                        f"whisper.cpp returned HTTP {response.status_code}: {detail}"
+                        f"whisper.cpp returned HTTP {response.status_code}; "
+                        "check recognizer readiness"
                     )
         except asyncio.CancelledError as error:
             if cancellation.is_cancelled:
@@ -346,10 +403,12 @@ class WhisperCppServerSTT:
                     cancellation.reason or "cancelled",
                 ) from error
             raise
-        except httpx.TimeoutException as error:
-            raise SpeechRecognitionTimeout(f"whisper.cpp request timed out: {error}") from error
+        except httpx.TimeoutException:
+            raise SpeechRecognitionTimeout("whisper.cpp request timed out") from None
         except httpx.RequestError as error:
-            raise SpeechRecognitionUnavailable(f"whisper.cpp unavailable: {error}") from error
+            raise SpeechRecognitionUnavailable(
+                f"whisper.cpp request failed ({type(error).__name__})"
+            ) from None
         finally:
             remove_callback()
         self._decode_transcript(bytes(raw))  # Validate the response before using metadata.
@@ -370,7 +429,7 @@ class WhisperCppServerSTT:
             raise SpeechRecognitionProtocolError("whisper.cpp response must be an object")
         error_detail = value.get("error")
         if error_detail:
-            raise SpeechRecognitionUnavailable(f"whisper.cpp failed: {str(error_detail)[:500]}")
+            raise SpeechRecognitionUnavailable("whisper.cpp reported a recognition failure")
         text = value.get("text")
         if not isinstance(text, str):
             raise SpeechRecognitionProtocolError("whisper.cpp response omitted transcript text")
@@ -380,7 +439,7 @@ class WhisperCppServerSTT:
             and segments
             and all(
                 isinstance(segment, dict)
-                and isinstance(segment.get("no_speech_prob"), int | float)
+                and _valid_probability(segment.get("no_speech_prob"))
                 and segment["no_speech_prob"] >= 0.8
                 for segment in segments
             )
@@ -419,6 +478,7 @@ class _WhisperCppStream:
         self._audio_format: AudioFormat | None = None
         self._audio = bytearray()
         self._result: Transcript | None = None
+        self._sealed = False
 
     @property
     def context(self) -> VoiceStreamContext:
@@ -452,30 +512,46 @@ class _WhisperCppStream:
 
     async def finalize(self, cancellation: CancellationToken) -> Transcript:
         self._ensure_token(cancellation)
+        self._cancellation.raise_if_cancelled()
         if self._result is not None:
             return self._result
-        self._cancellation.raise_if_cancelled()
-        if self._audio_format is None or not self._audio:
-            raise SpeechRecognitionProtocolError("cannot finalize an empty STT stream")
-        wav_data = self._encode_wav(self._audio_format, bytes(self._audio))
-        self._result = await self._provider.transcribe(
-            wav_data,
-            language=self.context.language,
-            cancellation=self._cancellation,
-        )
-        self._audio.clear()
-        return self._result
+        if self._sealed:
+            raise SpeechRecognitionProtocolError("STT stream is already finalizing or failed")
+        # Seal before the first await: one immutable utterance/finalization. No
+        # extra task or lock can retain a duplicate caller behind a stuck adapter.
+        self._sealed = True
+        try:
+            if self._audio_format is None or not self._audio:
+                raise SpeechRecognitionProtocolError("cannot finalize an empty STT stream")
+            wav_data = self._encode_wav(self._audio_format, self._audio)
+            self._audio.clear()  # WAV owns the samples; don't retain duplicate PCM during HTTP.
+            result = await self._provider.transcribe(
+                wav_data,
+                language=self.context.language,
+                cancellation=self._cancellation,
+            )
+            self._cancellation.raise_if_cancelled()
+            if not result.is_final:
+                raise SpeechRecognitionProtocolError(
+                    "STT finalization returned a provisional result"
+                )
+            self._result = result
+            return result
+        finally:
+            self._audio.clear()
 
     async def cancel(self, cancellation_id: str, reason: str = "cancelled") -> bool:
         if cancellation_id != self.context.cancellation_id:
             return False
         self._audio.clear()
+        self._sealed = True
+        self._result = None
         return self._cancellation.cancel(reason)
 
     def _ensure_active(self, cancellation: CancellationToken) -> None:
         self._ensure_token(cancellation)
         cancellation.raise_if_cancelled()
-        if self._result is not None:
+        if self._sealed:
             raise SpeechRecognitionProtocolError("cannot append audio after STT finalization")
 
     def _ensure_token(self, cancellation: CancellationToken) -> None:
@@ -483,7 +559,7 @@ class _WhisperCppStream:
             raise ValueError("STT stream requires its original cancellation token")
 
     @staticmethod
-    def _encode_wav(audio_format: AudioFormat, pcm: bytes) -> bytes:
+    def _encode_wav(audio_format: AudioFormat, pcm: bytes | bytearray) -> bytes:
         buffer = io.BytesIO()
         with wave.open(buffer, "wb") as wav_file:
             wav_file.setnchannels(audio_format.channels)

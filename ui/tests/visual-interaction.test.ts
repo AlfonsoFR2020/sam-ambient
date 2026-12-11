@@ -76,6 +76,16 @@ describe("orb interaction", () => {
     expect(full.snapshot().velocityY).toBe(0);
   });
 
+  it("does not fling when the pointer waits at the end of a drag before release", () => {
+    const interaction = new OrbInteraction();
+    interaction.begin(0, 0, 0);
+    interaction.move(40, 20, 20);
+    const resting = Array.from(interaction.orientationMatrix());
+    interaction.end(false, 1, 220);
+    expect(interaction.step(0.05)).toBe(false);
+    expect(Array.from(interaction.orientationMatrix())).toEqual(resting);
+  });
+
   it("cancellation ends capture and removes residual velocity", () => {
     const interaction = new OrbInteraction();
     interaction.begin(0, 0, 0);

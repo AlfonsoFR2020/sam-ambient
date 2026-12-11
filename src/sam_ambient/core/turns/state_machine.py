@@ -79,7 +79,13 @@ _ALLOWED_TRANSITIONS: dict[VoiceState, frozenset[VoiceState]] = {
         {VoiceState.LISTENING, VoiceState.COMMITTING, VoiceState.ERROR, VoiceState.OFFLINE}
     ),
     VoiceState.LISTENING: frozenset(
-        {VoiceState.IDLE, VoiceState.USER_SPEAKING, VoiceState.ERROR, VoiceState.OFFLINE}
+        {
+            VoiceState.IDLE,
+            VoiceState.USER_SPEAKING,
+            VoiceState.COMMITTING,
+            VoiceState.ERROR,
+            VoiceState.OFFLINE,
+        }
     ),
     VoiceState.USER_SPEAKING: frozenset(
         {
@@ -102,6 +108,7 @@ _ALLOWED_TRANSITIONS: dict[VoiceState, frozenset[VoiceState]] = {
     VoiceState.COMMITTING: frozenset({VoiceState.THINKING, VoiceState.ERROR, VoiceState.OFFLINE}),
     VoiceState.THINKING: frozenset(
         {
+            VoiceState.IDLE,
             VoiceState.SPEAKING,
             VoiceState.INTERRUPTION_CANDIDATE,
             VoiceState.INTERRUPTED,
@@ -278,6 +285,17 @@ class TurnManager:
         self._reset_observation()
         return (cancelled, self._transition(VoiceState.IDLE, at_ms, reason))
 
+    def commit_push_to_talk(self, at_ms: int) -> tuple[ProtocolEvent, ...]:
+        """Explicit release still requires a final, nonempty recognized utterance."""
+        self._check_time(at_ms)
+        if (
+            self.state is not VoiceState.LISTENING
+            or not self.transcript_final
+            or not self.transcript
+        ):
+            raise RuntimeError("PTT commitment requires current final recognized input")
+        return self._commit(at_ms, reason="push_to_talk_released")
+
     def on_vad(self, at_ms: int, speech_probability: float) -> tuple[ProtocolEvent, ...]:
         self._check_time(at_ms)
         if not 0.0 <= speech_probability <= 1.0:
@@ -399,12 +417,20 @@ class TurnManager:
         generation_id: str,
         reason: str,
     ) -> tuple[ProtocolEvent, ...]:
-        """Terminalize active delivery without deleting its committed response."""
+        """Terminalize active or not-yet-started delivery, preserving completed text."""
 
         self._check_time(at_ms)
-        if generation_id != self.generation_id or not self._tts_active:
+        pending_delivery = not self._model_active and (
+            self.state is VoiceState.THINKING
+            or (
+                self.state in {VoiceState.INTERRUPTION_CANDIDATE, VoiceState.RECOVERING}
+                and self._candidate_origin_state is VoiceState.THINKING
+            )
+        )
+        if generation_id != self.generation_id or (not self._tts_active and not pending_delivery):
             return ()
         if self.state not in {
+            VoiceState.THINKING,
             VoiceState.SPEAKING,
             VoiceState.INTERRUPTION_CANDIDATE,
             VoiceState.RECOVERING,
@@ -521,6 +547,26 @@ class TurnManager:
             ),
         )
 
+    def on_model_cancelled(
+        self, at_ms: int, *, generation_id: str, reason: str
+    ) -> tuple[ProtocolEvent, ...]:
+        """Retire the matching inference independently of adapter completion."""
+
+        self._check_time(at_ms)
+        if generation_id != self.generation_id or not self._model_active:
+            return ()
+        cancelled = self._event(
+            EventType.MODEL_CANCELLED, at_ms, {"reason": reason, "status": "cancelled"}
+        )
+        candidate_cancelled = self._candidate_stt_cancelled_event(at_ms, reason)
+        self._model_active = False
+        self._clear_interruption_candidate()
+        events = [cancelled]
+        if candidate_cancelled is not None:
+            events.append(candidate_cancelled)
+        events.append(self._transition(VoiceState.IDLE, at_ms, "model_cancelled"))
+        return tuple(events)
+
     def on_tts_started(
         self,
         at_ms: int,
@@ -548,11 +594,22 @@ class TurnManager:
         at_ms: int,
         *,
         generation_id: str,
+        skipped: bool = False,
     ) -> tuple[ProtocolEvent, ...]:
         self._check_time(at_ms)
         if generation_id != self.generation_id:
             return ()
-        if not self._tts_active:
+        if skipped:
+            if self._model_active or self._tts_active:
+                return ()
+            completed = self._event(EventType.TTS_COMPLETED, at_ms, {"status": "skipped"})
+            if self.state is VoiceState.INTERRUPTION_CANDIDATE:
+                return (completed,)
+            if self.state is VoiceState.THINKING:
+                return (completed, self._transition(VoiceState.IDLE, at_ms, "tts_skipped"))
+            if self.state is not VoiceState.RECOVERING:
+                return ()
+        elif not self._tts_active:
             return ()
         if self.state not in {
             VoiceState.SPEAKING,
@@ -562,7 +619,9 @@ class TurnManager:
             raise RuntimeError(f"cannot complete TTS from {self.state}")
         self._tts_active = False
         self._model_active = False
-        completed = self._event(EventType.TTS_COMPLETED, at_ms, {})
+        completed = self._event(
+            EventType.TTS_COMPLETED, at_ms, {"status": "skipped" if skipped else "completed"}
+        )
         if self.state is VoiceState.INTERRUPTION_CANDIDATE:
             # Playback ending does not prove that microphone speech is human.
             return (completed,)

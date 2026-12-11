@@ -2,6 +2,154 @@
 
 ## Unreleased
 
+### v0.3.0 experimental candidate
+
+The approved artifact scope is Windows-first source, Python wheel, source
+distribution and checksums. Candidate verification is still in progress.
+
+- **Organic Presence.** Living Surface remains the default. Film, atmosphere and
+  material treatments are opt-in. Suspended films lift along both flanks from a
+  short attachment. More visible particles is an experimental High WebGL
+  comparison. Reduced Motion keeps deliberate pointer drag available.
+- **Local conversation.** Saved connection profiles identify exact local model
+  routes. Rescan reports the matching request outcome. Incomplete streams stay
+  out of committed answers. Saved History supports read-only inspection and
+  restores focus on close. Conversation identity, reply language and personal
+  instructions apply to future turns.
+- **Reviewed Memory.** Inspect sources, correct or supersede claims, and record
+  unresolved relationships. Scoped local backups carry verification receipts.
+  Lexical retrieval remains the default.
+- **Console.** Inspect and compare bounded workspace results. Local
+  recommendations use explicitly selected observations. Each proposed action
+  needs separate owner submission. Operational diagnostics include a manual
+  copy fallback.
+- **Upgrade.** Memory schema 3 requires a verified pre-upgrade snapshot and the
+  previous application for rollback. Open a separate copy of the pre-upgrade
+  snapshot with older software. [Upgrade and rollback guide](docs/USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade)
+
+Earlier disposable runs verified migration, rollback and integrated workflows with
+fake inference. Earlier RTX captures cover Suspended films. The candidate still
+needs its independent builds, Windows and RTX runs, genuine bilingual typed
+acceptance, package checks and hosted jobs. Native clipboard, public HTTPS
+browser acceptance, physical speech and genuine embeddings are deferred.
+
+### Earlier development notes
+
+Historical checkpoint notes follow.
+
+
+- S25D–G source adds bounded process retirement, Console workspace identity review, private local connection profiles and turn-scoped speech voice selection. Live Console execution remains disabled.
+
+- S24C/S25 source adds exact local compatible route checks, typed timeout recovery, reviewed Memory navigation and an opt-in authenticated Console simulation. The checked-in frontend bundle remains S24A.
+
+- S10 beta preflight rejects reserved Windows profile names, live storage/app-data
+  overlaps and inherited overrides; a redacted identity/typed-first plan remains
+  read-only. RC1 excludes the historical evidence tree from source distributions.
+
+Local 0.2.6 RC1 (Python `0.2.6rc1`, frontend and native source `0.2.6-rc.1`):
+
+- The source distribution keeps build/test inputs and runtime resources. It
+  excludes historical evidence, nested archives and operational data.
+- The shipped frontend includes the upstream MIT notice for its Tauri JavaScript API.
+- The integrated S12–S18 candidate adds owner conversation preferences, bounded
+  long replies, isolated startup recovery and usable Controls at short window sizes.
+- The experimental V-F9 renderer remains separate. Native and physical acceptance
+  and the publication decision are separate gates.
+
+Cumulative source/Python candidate notes:
+
+- Model setup/recovery beside typed Conversation, clearer current/pending readiness,
+  grouped Controls, keyboard/IME/help and Console/Memory navigation improvements.
+- Authenticated bounded older saved-history reads and inactive-session inspection,
+  separate from deliberate Resume; private replies, signed cursors, revision/epoch
+  fences and no automatic request replay.
+- Explicit saved-session identity, deliberate New/Resume and local history pages;
+  mounted-draft review across context changes, no private draft storage or resend.
+- Console submission/ACK/result/uncertainty correlation and Memory consent/revision/
+  cache retirement; owner/tool authority remains outside model content.
+- Opt-in F8 PTT and run-scoped explicit interruption policy. Ordinary speech and
+  standard interruption remain default; no AEC or reliable physical barge-in claim.
+- C3/C5 retained cleanup ownership and bounded supervisor stop with truthful outcomes;
+  exceptional code-3 behavior still requires owner acceptance. No installer ships.
+- Assistant text is saved before successful completion; injected storage failure
+  reports error without speech, preserves the user request and permits typed recovery.
+- Adapter-originated cancellation retires its matching voice manager; delayed
+  history writes cannot revive a superseded turn. Already-saved text remains saved.
+- Current frontend builds before owner-window CI tests; fingerprints, exact static
+  inventories, exact archive versions and global source-quality gates are checked.
+  S8 also verifies runtime/legal/config archive bytes, package identity and
+  installed-command mappings, and rejects unsafe/private payloads. A read-only beta preflight reports file facts and missing acceptance.
+- Internal Gold, topology Wireframe, Lava, Synthwave and opt-in seeded families
+  have source/CPU/mock evidence only and are not public appearance options.
+  Earlier integrated visual/lifecycle/particle work remains; no V-F6/V-F7/V-F8/V-F9
+  experimental geometry promotion. Historical comparison images are evidence, not artistic approval.
+- Known limits: weak natural-accent STT, false/noise/self-playback reports and some
+  unreproduced stalls, unaccepted visuals and Linux desktop/audio, plus separate
+  native signing/install/cleanup gates. Proposed profile.
+
+- Isolated CONV-07 candidate: explicit opt-in bounded synthesis of committed-answer
+  chunks through one generation-wide output stream. Preserves completed text,
+  metering identity and cancellation; partial audio failures never restart the
+  answer. Whole-answer delivery remains default. [Synthetic evidence and physical
+  acceptance limits](docs/CONV07_INCREMENTAL_DELIVERY.md); no provisional speech,
+  new engine, dependency or production setting.
+
+- V-E retained conversation controls, persisted resume/new-on-launch policy and
+  authenticated saved-history/live-draft snapshots. Transactional session revisions
+  reject stale work; new contexts preserve prior records and exact route policy.
+  Reconnect/recovery never reissues interrupted requests or speech. Windowed history,
+  Unicode limits and retention are explicit; real UI/owner acceptance remains open.
+  [Contract](docs/CONVERSATION_SESSIONS.md). Separate test-only v0.2.5 maintenance
+  draft PR #8 addresses the Ubuntu timing-sensitive assertion; no release merge.
+
+- V-D keyboard push-to-talk: explicit core-persisted input mode, hold F8/release
+  to finish, authenticated gesture/session ownership and final-only commitment.
+  Focus/mute/disconnect/cancellation discard unfinished input; generation/playback
+  remains protected. Repeated input cancellation retains capture ownership until
+  adapter close completes. Physical/UI acceptance and natural recognition remain
+  open. [Contract and limits](docs/KEYBOARD_PTT.md). The isolated v0.2.5 documentation
+  refresh is in draft PR #7; its runtime/versions remain unchanged.
+
+- V-B recognition integrity: seal each final-only utterance before dispatch, clear
+  PCM on all terminal paths, reject late/cancelled/foreign recognition, preserve
+  provisional polling and duration-bounded pre-roll. Common language locales
+  normalize to primary whisper.cpp codes without overriding owner selection.
+  Error reports exclude reflected server/transport content. Deterministic evidence
+  does not establish natural English/Spanish accuracy. Public documentation now
+  distinguishes v0.2.5, `dev` and future intent; editable trust/lifecycle SVGs accompany
+  it. See [speech](docs/SPEECH_RECOGNITION_VB.md) and
+  [documentation evidence](docs/PUBLIC_DOCUMENTATION_VB.md).
+
+- V-A conversation reliability: correlated typed waits, bounded retirement of
+  noncooperative generation/discovery, rejection of late preflight results and
+  cancellation across completed text / pending speech. 246 scoped Python and
+  300 frontend tests passed at that checkpoint; real-session latency remains
+  unattributed. See [evidence](docs/CONVERSATION_RELIABILITY_VA.md).
+
+- IV-D integration: canonical IV-B/IV-C frontend assets with source fingerprints
+  and Vite entry manifest; tested partial renderer initialization/idempotent cleanup;
+  broader deterministic and shared long-PCM contracts. 290 frontend / 223 scoped
+  Python checks pass. Windows HTML line endings are normalized during the build.
+  Owner confirms October 21 saw v0.2.5. Graphical/shader/GPU/physical acceptance,
+  packaging and any v0.2.6 release remain open. [Evidence](docs/INTEGRATION_VALIDATION_IVD.md).
+
+- IV-C responsive presence: playback-write meters and separate delivery identity;
+  bounded lifecycle poses/waiting labels; compact startup, functional Memory/Console
+  panels and persistent Quit; clear spoken-output/input controls; private-profile
+  translation opt-out; correlated content-free latency intervals. Focused tests,
+  lint and bounded no-emit TypeScript pass. Graphical fixtures are authored but
+  unexecuted. IV-C performed no build/provider/model/audio-device run; IV-D now
+  integrates compiled assets. No version bump or release.
+  [Scope, evidence and open questions](docs/RESPONSIVE_PRESENCE_IVC.md).
+
+- Experimental connected parent-skin source implementation with three irregular
+  openings, attached curling collars, shared field/behavior and opening-based High
+  contact. Geometry/optics regressions and matched release/candidate fixtures are
+  authored. IV-B deferred execution; IV-C subsequently passed focused source checks.
+  Rendering/performance and visual acceptance remain open. IV-D subsequently
+  integrates this source into compiled JS/CSS; version remains unchanged.
+  See [Visual Identity IV](docs/VISUAL_IDENTITY_IV.md).
+
 ## 0.2.5 — experimental source/Python alpha (2026-10-15)
 
 - Retire incomplete UI HTTP clients before shutdown; preserve graceful parent-stop

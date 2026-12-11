@@ -10,6 +10,7 @@ from collections.abc import Callable
 from typing import Protocol
 from uuid import uuid4
 
+from sam_ambient.core.cleanup import CleanupState, ShutdownOutcome
 from sam_ambient.diagnostic_log import diagnostic
 from sam_ambient.supervisor.models import (
     ComponentSpec,
@@ -72,8 +73,12 @@ class Supervisor:
         self.safe_mode = store.security_state().safe_mode
         self._processes: dict[str, ManagedProcess] = {}
         self._tasks: dict[str, asyncio.Task[None]] = {}
+        self._monitor_observers: dict[str, tuple[asyncio.Task, asyncio.Task]] = {}
         self._shutdown = asyncio.Event()
-        self._shutdown_lock = asyncio.Lock()
+        self._shutdown_task: asyncio.Task | None = None
+        self._shutdown_deadline = 0.0
+        self._shutdown_id = str(uuid4())
+        self._stop_requests: dict[str, tuple[ManagedProcess, asyncio.Task]] = {}
         self._planned_restarts: set[str] = set()
         self.application_instance_id = str(uuid4())
         self._started = False
@@ -106,6 +111,7 @@ class Supervisor:
                 self.store.save_status(status)
                 continue
             self._tasks[spec.component_id] = asyncio.create_task(self._monitor(spec))
+            self._tasks[spec.component_id].add_done_callback(self._observe_stop)
 
     async def run_forever(self) -> None:
         await self.start()
@@ -123,6 +129,8 @@ class Supervisor:
     async def restart_component(self, component_id: str) -> None:
         """Request one trusted planned restart without counting it as a crash."""
 
+        if self._shutdown.is_set():
+            raise RuntimeError("supervisor is shutting down")
         if component_id not in self.statuses:
             raise ValueError("unknown supervised component")
         process = self._processes.get(component_id)
@@ -130,24 +138,122 @@ class Supervisor:
             raise RuntimeError("component is not currently running")
         spec = next(item for item in self.components if item.component_id == component_id)
         self._planned_restarts.add(component_id)
-        await process.stop(spec.restart.shutdown_timeout_s, intent="restart")
+        await self._stop_component(spec, process, intent="restart")
+        if not self._admission_safe(component_id, process):
+            raise RuntimeError("supervised child cleanup failed or is quarantined")
 
-    async def shutdown(self) -> None:
-        async with self._shutdown_lock:
-            if self._shutdown.is_set():
-                return
+    @staticmethod
+    def _observe_stop(task):
+        if not task.cancelled():
+            task.exception()
+
+    def _released(self, component_id, process):
+        outcome = getattr(process, "stop_status", None)
+        if outcome is not None:
+            return outcome.resources_released
+        request = self._stop_requests.get(component_id)
+        return bool(
+            request
+            and request[1].done()
+            and not request[1].cancelled()
+            and request[1].exception() is None
+        )
+
+    def _admission_safe(self, component_id, process):
+        result = getattr(process, "stop_status", None)
+        return self._released(component_id, process) and (
+            result is None or result.state == CleanupState.COMPLETED
+        )
+
+    async def _stop_component(self, spec, process, *, intent="quit"):
+        previous = self._stop_requests.get(spec.component_id)
+        if previous is None or previous[0] is not process:
+            task = asyncio.create_task(process.stop(spec.restart.shutdown_timeout_s, intent=intent))
+            task.add_done_callback(self._observe_stop)
+            self._stop_requests[spec.component_id] = (process, task)
+        else:
+            task = previous[1]
+        await asyncio.wait((task,), timeout=spec.restart.shutdown_timeout_s)
+        if not self._released(spec.component_id, process):
+            raise RuntimeError("supervised process stop remains unresolved")
+        return task.result()
+
+    @property
+    def cleanup_status(self):
+        pending, failed = [], []
+        if self._shutdown_task is None or not self._shutdown_task.done():
+            pending.append("supervisor_shutdown")
+        elif self._shutdown_task.cancelled() or self._shutdown_task.exception() is not None:
+            failed.append("supervisor_shutdown")
+        for name, process in self._processes.items():
+            result = getattr(process, "stop_status", None)
+            if not self._released(name, process):
+                pending.append(name)
+            if result is not None and result.state == CleanupState.FAILED:
+                failed.append(name)
+        for name, (_process, task) in self._stop_requests.items():
+            result = getattr(_process, "stop_status", None)
+            if result is not None and result.state == CleanupState.FAILED:
+                failed.append(name)
+            if not task.done():
+                pending.append(name)
+            elif task.cancelled() or task.exception() is not None:
+                failed.append(name)
+        pending.extend(name for name, task in self._tasks.items() if not task.done())
+        pending.extend(
+            name
+            for name, tasks in self._monitor_observers.items()
+            if any(not task.done() for task in tasks)
+        )
+        if any(not task.done() for task in getattr(self, "_shutdown_attempts", ())):
+            pending.append("stop_attempts")
+        return ShutdownOutcome(
+            self._shutdown_id,
+            CleanupState.FAILED
+            if failed
+            else CleanupState.PENDING_QUARANTINED
+            if pending
+            else CleanupState.COMPLETED,
+            tuple(sorted(set(pending))),
+            tuple(sorted(set(failed))),
+        )
+
+    async def shutdown(self):
+        if self._shutdown_task is None:
             self._shutdown.set()
-            log.info("Shutting down Sam managed components")
-            for spec in reversed(self.components):
-                process = self._processes.get(spec.component_id)
-                if process is not None:
-                    await process.stop(spec.restart.shutdown_timeout_s)
-            await asyncio.gather(*self._tasks.values(), return_exceptions=True)
-            for status in self.statuses.values():
-                if status.health not in {HealthState.CRASH_LOOP, HealthState.SAFE_MODE}:
-                    status.health = HealthState.STOPPED
-                    self.store.save_status(status)
-            log.info("Sam stopped")
+            budget = max((s.restart.shutdown_timeout_s for s in self.components), default=0)
+            self._shutdown_deadline = asyncio.get_running_loop().time() + budget
+            self._shutdown_task = asyncio.create_task(self._finish_shutdown())
+            self._shutdown_task.add_done_callback(self._observe_stop)
+        await asyncio.wait(
+            (self._shutdown_task,),
+            timeout=max(0, self._shutdown_deadline - asyncio.get_running_loop().time()),
+        )
+        return self.cleanup_status
+
+    async def _finish_shutdown(self):
+        attempts = []
+        for spec in reversed(self.components):
+            process = self._processes.get(spec.component_id)
+            if process is not None:
+                task = asyncio.create_task(self._stop_component(spec, process))
+                task.add_done_callback(self._observe_stop)
+                attempts.append(task)
+        # Fixed component-count attempts, retained even if a caller is cancelled.
+        self._shutdown_attempts = attempts
+        tasks = tuple(attempts) + tuple(self._tasks.values())
+        if tasks:
+            await asyncio.wait(
+                tasks, timeout=max(0, self._shutdown_deadline - asyncio.get_running_loop().time())
+            )
+        for name, status in self.statuses.items():
+            process = self._processes.get(name)
+            released = process is None or self._admission_safe(name, process)
+            if status.health not in {HealthState.CRASH_LOOP, HealthState.SAFE_MODE}:
+                status.health = HealthState.STOPPED if released else HealthState.UNHEALTHY
+                if not released:
+                    status.last_exit_reason = "stop_pending_quarantined"
+                self.store.save_status(status)
 
     async def _monitor(self, spec: ComponentSpec) -> None:
         status = self.statuses[spec.component_id]
@@ -169,6 +275,13 @@ class Supervisor:
                 safe_mode=security.safe_mode,
                 state_db=self.store.path,
             )
+            previous = self._processes.get(spec.component_id)
+            if previous is not None and not self._admission_safe(spec.component_id, previous):
+                status.health = HealthState.UNHEALTHY
+                status.last_exit_reason = "stop_pending_quarantined"
+                self.store.save_status(status)
+                return
+            self._stop_requests.pop(spec.component_id, None)
             status.instance_id = context.instance_id
             status.health = HealthState.STARTING
             status.last_start_ms = self.clock.monotonic_ms()
@@ -191,8 +304,14 @@ class Supervisor:
                 self._processes[spec.component_id] = process
                 status.pid = process.pid
                 self.store.save_status(status)
+                if self._shutdown.is_set():
+                    await self._stop_component(spec, process)
+                    return
                 ready_task = asyncio.create_task(process.wait_ready(spec.restart.startup_timeout_s))
                 exit_task = asyncio.create_task(process.wait())
+                self._monitor_observers[spec.component_id] = (ready_task, exit_task)
+                ready_task.add_done_callback(self._observe_stop)
+                exit_task.add_done_callback(self._observe_stop)
                 done, _ = await asyncio.wait(
                     {ready_task, exit_task}, return_when=asyncio.FIRST_COMPLETED
                 )
@@ -206,16 +325,16 @@ class Supervisor:
                         report = ready_task.result()
                     except TimeoutError:
                         reason = "startup_timeout"
-                        await process.stop(spec.restart.shutdown_timeout_s, intent="restart")
+                        await self._stop_component(spec, process, intent="restart")
                         exit_code = await exit_task
                     except Exception:
                         reason = "invalid_readiness"
-                        await process.stop(spec.restart.shutdown_timeout_s, intent="restart")
+                        await self._stop_component(spec, process, intent="restart")
                         exit_code = await exit_task
                     else:
                         if report.instance_id != context.instance_id:
                             reason = "stale_readiness"
-                            await process.stop(spec.restart.shutdown_timeout_s, intent="restart")
+                            await self._stop_component(spec, process, intent="restart")
                             exit_code = await exit_task
                         else:
                             ready_at = self.clock.monotonic_ms()
@@ -223,6 +342,18 @@ class Supervisor:
                             status.last_healthy_ms = ready_at
                             self.store.save_status(status)
                             log.info("%s ready: %s", spec.component_id, report.state)
+                            diagnostic(
+                                "component.ready",
+                                component=spec.component_id,
+                                instance_id=context.instance_id,
+                                state=report.state,
+                                elapsed_ms=ready_at
+                                - (
+                                    status.last_start_ms
+                                    if status.last_start_ms is not None
+                                    else ready_at
+                                ),
+                            )
                             if self.on_ready is not None:
                                 self.on_ready(spec.component_id)
                             exit_code = await exit_task
@@ -230,8 +361,17 @@ class Supervisor:
             except (OSError, RuntimeError) as error:
                 reason = f"launch_failed:{type(error).__name__}"
             finally:
-                self._processes.pop(spec.component_id, None)
-                status.pid = None
+                if process is not None:
+                    if getattr(process, "stop_status", None) is None and exit_code is not None:
+                        await self._stop_component(spec, process, intent="restart")
+                    if self._admission_safe(spec.component_id, process):
+                        self._processes.pop(spec.component_id, None)
+                        status.pid = None
+                    else:
+                        status.health = HealthState.UNHEALTHY
+                        status.last_exit_reason = "stop_pending_quarantined"
+                        self.store.save_status(status)
+                        return
 
             if self._shutdown.is_set():
                 status.health = HealthState.STOPPED

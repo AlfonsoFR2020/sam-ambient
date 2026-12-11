@@ -56,6 +56,20 @@ def test_proposals_require_explicit_review_and_preserve_original_source(tmp_path
     assert approved.reviewed_by == store.owner_id
 
 
+def test_owner_search_requires_all_words_after_correction(tmp_path):
+    store = MemoryStore(tmp_path / "memory.db")
+    item = add(store, "The preferred observatory is Amber Ridge.")
+    corrected = store.correct(
+        store.owner_id,
+        item.id,
+        content="The preferred observatory is Violet Ridge.",
+        expected_revision=1,
+        action_ref="owner-correction",
+    )
+    assert store.list(store.owner_id, query="Amber Ridge") == ()
+    assert store.list(store.owner_id, query="Ridge VIOLET") == (corrected,)
+
+
 @pytest.mark.parametrize(
     "secret",
     [

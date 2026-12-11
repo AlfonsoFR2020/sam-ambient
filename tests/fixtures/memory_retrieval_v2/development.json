@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "split": "development",
+  "scenarios": [
+    {
+      "id": "personal-opening",
+      "records": [
+        {"key": "previous", "content": "Observatorio Cenit horario: abre los lunes."},
+        {"key": "replacement", "content": "Observatorio Cenit horario: abre los martes.", "source": "web", "approve": true}
+      ],
+      "queries": [
+        {"id": "reviewed-disagreement", "text": "Horario del observatorio Cenit", "relevant": ["previous", "replacement"]},
+        {"id": "after-owner-revision", "text": "Horario del observatorio Cenit", "before": {"key": "previous", "supersede_with": "replacement"}, "relevant": ["replacement"]},
+        {"id": "later-correction", "text": "Horario del observatorio Cenit", "before": {"key": "replacement", "correct_to": "Observatorio Cenit horario: abre los viernes."}, "relevant": ["replacement"]},
+        {"id": "after-deletion", "text": "Horario del observatorio Cenit", "before": {"key": "replacement", "delete": true}, "relevant": []}
+      ]
+    }
+  ]
+}

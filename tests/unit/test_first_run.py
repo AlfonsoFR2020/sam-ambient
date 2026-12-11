@@ -174,7 +174,7 @@ def test_lms_headless_custom_port_and_stopped_actionable_status(monkeypatch):
     result = asyncio.run(discovery.discover_local())
     lm = result.services[1]
     assert lm.endpoint == "http://127.0.0.1:1240/v1" and lm.daemon_running
-    assert "Sam can start it after a model is selected" in lm.detail
+    assert "Check its local server and port, then Rescan" in lm.detail
     assert sorted(calls) == ["daemon", "server"]  # No ps/ls/load/start commands.
 
 
@@ -193,6 +193,22 @@ def test_lm_loaded_models_filtered_and_advertised_models_recorded(monkeypatch):
     assert service.models == ["loaded"]
     assert service.available_models == ["loaded", "unloaded"]
     assert service.installed_models == ["loaded", "unloaded"]
+
+
+def test_lm_partial_native_inventory_preserves_other_serving_ids(monkeypatch):
+    async def request(self, method, url, **kwargs):
+        if url.endswith("/api/v0/models"):
+            return {"data": [{"id": "off", "state": "not-loaded"}, {"id": "schema-drift"}]}
+        return {"data": [{"id": "live"}, {"id": "off"}]}
+
+    monkeypatch.setattr(discovery.HttpxJsonTransport, "request_json", request)
+    service = discovery.LocalService("lm-studio", discovery.LM_STUDIO_URL)
+    asyncio.run(discovery.probe_service(service))
+    assert service.running
+    assert service.models == ["live"]
+    assert service.installed_models == ["live", "off", "schema-drift"]
+    snapshot = discovery.Discovery([service], service, "live", "fixture")
+    assert "selected_model_loaded_by_sam" not in snapshot.to_dict()["providers"][0]
 
 
 def test_native_lm_probe_preserves_cli_inventory_when_serving_inventory_is_empty(monkeypatch):
@@ -216,7 +232,11 @@ def test_native_lm_probe_preserves_cli_inventory_when_serving_inventory_is_empty
 def test_lm_installed_inventory_is_independent_from_served_models(monkeypatch):
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.setattr(discovery, "find_lms", lambda: "lms")
-    monkeypatch.setattr(discovery, "lms_status", AsyncMock(return_value={}))
+
+    async def status(_executable, subject):
+        return {"status": "running"} if subject == "daemon" else {"running": True, "port": 1234}
+
+    monkeypatch.setattr(discovery, "lms_status", status)
     monkeypatch.setattr(
         discovery,
         "lms_models",

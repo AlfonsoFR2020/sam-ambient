@@ -52,6 +52,7 @@ class Observer:
                 "local.control",
                 "model.completed",
                 "model.failed",
+                "component.error",
                 "model.cancelled",
                 "turn.committed",
             }

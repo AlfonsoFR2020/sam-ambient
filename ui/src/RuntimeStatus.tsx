@@ -1,52 +1,73 @@
 import type { UiState } from "./protocol/types";
-import { friendlyStartupReason, statusPresentation } from "./status";
+import { providerPresentation } from "./provider-lifecycle";
+import { friendlyStartupReason, hasCurrentRuntimeSnapshot, statusPresentation } from "./status";
 
 export function SpeechStatusFields({ state }: { state: UiState }) {
-  const lastKnown =
-    state.connection === "connected" && state.providerDiscovery.status !== "stale"
-      ? ""
-      : " (last known)";
+  const lastKnown = hasCurrentRuntimeSnapshot(state) ? "" : " (last known)";
+  const captureUnavailable = state.voiceInput?.state === "unavailable";
+  const outputUnavailable = state.ttsBackend === "disabled/unavailable";
   return (
     <>
       <dt>Speech input</dt>
       <dd>
         {state.sttHealth?.status === "degraded"
-          ? state.sttHealth.reason
-          : (state.sttStatus ?? "Waiting for readiness")}
+          ? (state.sttHealth.reason ?? "Speech recognition degraded")
+          : (state.sttStatus ??
+            (captureUnavailable ? "Speech input unavailable" : "Waiting for readiness"))}
         {lastKnown}
       </dd>
-      <dt>Recognition mode</dt>
+      <dt>Recognition language preference</dt>
       <dd>
         {state.recognitionLanguage === "auto"
           ? "Automatic language detection"
           : state.recognitionLanguage === "es"
-            ? "Spanish (forced)"
+            ? "Spanish (configured)"
             : state.recognitionLanguage === "en"
-              ? "English (forced)"
+              ? "English (configured)"
               : (state.recognitionLanguage ?? "Waiting for readiness")}
         {lastKnown}
       </dd>
       <dt>Microphone</dt>
       <dd>
-        {state.voiceInputHealth?.status === "degraded"
-          ? state.voiceInputHealth.reason
-          : state.microphoneEnabled
-            ? "Capture preference enabled"
-            : "Muted"}
+        {captureUnavailable
+          ? "Capture unavailable"
+          : state.voiceInputHealth?.status === "degraded"
+            ? (state.voiceInputHealth.reason ?? "Capture degraded")
+            : state.microphoneEnabled
+              ? "Capture preference enabled"
+              : "Muted"}
         {lastKnown}
       </dd>
       <dt>Spoken output</dt>
       <dd>
-        {state.synthesisHealth?.status === "degraded"
-          ? state.synthesisHealth.reason
-          : state.playbackHealth?.status === "degraded"
-            ? state.playbackHealth.reason
-            : (state.ttsBackend ?? "Waiting for readiness")}
+        {outputUnavailable
+          ? "Spoken replies unavailable"
+          : state.ttsBackend
+            ? `${state.ttsBackend}${state.ttsOutputEnabled ? "" : " · spoken replies off"}`
+            : "Waiting for readiness"}
         {lastKnown}
       </dd>
-      <dt>Effective voice</dt>
+      {state.synthesisHealth?.status === "degraded" && (
+        <>
+          <dt>Speech synthesis</dt>
+          <dd>
+            {state.synthesisHealth.reason}
+            {lastKnown}
+          </dd>
+        </>
+      )}
+      {state.playbackHealth?.status === "degraded" && (
+        <>
+          <dt>Audio playback</dt>
+          <dd>
+            {state.playbackHealth.reason}
+            {lastKnown}
+          </dd>
+        </>
+      )}
+      <dt>Last selected voice</dt>
       <dd>
-        {state.ttsSelection ?? "Not selected yet"}
+        {state.ttsSelection ?? (outputUnavailable ? "Unavailable" : "Not selected yet")}
         {lastKnown}
       </dd>
     </>
@@ -54,14 +75,24 @@ export function SpeechStatusFields({ state }: { state: UiState }) {
 }
 
 export function RuntimeStatus({ state }: { state: UiState }) {
-  const live = state.connection === "connected" && state.providerDiscovery.status !== "stale";
+  const live = hasCurrentRuntimeSnapshot(state);
   const presentation = statusPresentation(state);
+  const activity =
+    live &&
+    (state.providerDiscovery.status === "failed" ||
+      state.startupLifecycle === "loading_model" ||
+      state.startupLifecycle === "unloading_model")
+      ? providerPresentation(state).label
+      : live && state.providerDiscovery.status === "scanning"
+        ? presentation.label
+        : undefined;
   return (
     <details className="runtime-status">
       <summary>
-        {state.model
-          ? `${state.provider} · ${state.model}${live ? "" : " (last known)"}`
-          : (friendlyStartupReason(state.selectionReason) ?? "Local model not ready")}
+        {activity ??
+          (state.model
+            ? `${state.provider} · ${state.model}${live ? "" : " (last known)"}`
+            : (friendlyStartupReason(state.selectionReason) ?? "Local model not ready"))}
       </summary>
       <dl>
         <dt>Local model</dt>

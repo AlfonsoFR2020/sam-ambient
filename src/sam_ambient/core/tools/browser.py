@@ -32,11 +32,11 @@ def navigation_target(
             raise ValueError
         parsed = urlsplit(value)
         host = parsed.hostname
-        if not host or parsed.username or parsed.password or "\\" in value:
+        if not host or parsed.username is not None or parsed.password is not None or "\\" in value:
             raise ValueError
         origin = f"{parsed.scheme}://{parsed.netloc}"
         fixture = origin in fixture_origins
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        port = parsed.port if parsed.port is not None else (443 if parsed.scheme == "https" else 80)
         if not fixture and (parsed.scheme != "https" or port != 443):
             raise ValueError
         if fixture and parsed.scheme != "http":
@@ -187,16 +187,23 @@ class PublicEgress:
             writer.close()
             self._tasks.discard(task)
 
+    @property
+    def has_resources(self) -> bool:
+        return self._server is not None or bool(self._tasks)
+
     async def close(self) -> None:
-        server, self._server = self._server, None
+        server = self._server
         if server:
             server.close()
-            await server.wait_closed()
+        # A listener can wait for its accepted clients as well as its socket.
         tasks = tuple(self._tasks)
         for task in tasks:
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
+        if server:
+            await server.wait_closed()
+            self._server = None
         self._credential = secrets.token_urlsafe(32)
 
 
@@ -212,7 +219,10 @@ class OwnedBrowser:
         self.owner_connection: str | None = None
 
     async def _start(self) -> None:
-        from playwright.async_api import async_playwright
+        try:
+            from playwright.async_api import async_playwright
+        except ImportError:
+            raise ToolError("Owned browser adapter unavailable") from None
 
         executable = find_app_browser()
         if executable is None:
@@ -284,8 +294,14 @@ class OwnedBrowser:
             if not token.cancellation_id.startswith("action-"):
                 self.owner_connection = None
             if kind == "browser.close":
-                await self._close_resources()
-                return ToolResult({"closed": True})
+                already_closed = not self._has_resources
+                closed = await self._close_resources()
+                token.raise_if_cancelled()
+                if not closed:
+                    raise ToolError("Could not confirm isolated browser closure")
+                return ToolResult({"closed": True, "already_closed": already_closed})
+            if kind == "browser.navigate" and self._page is None and self._has_resources:
+                raise ToolError("Could not confirm isolated browser closure")
             try:
                 if kind == "browser.navigate":
                     url = str(arguments["url"])
@@ -294,7 +310,12 @@ class OwnedBrowser:
                         url
                     )  # reject private routes before any browser startup
                     if self._page is None:
-                        await self._start()
+                        try:
+                            await self._start()
+                        except ToolError:
+                            raise
+                        except Exception:
+                            raise ToolError("Owned browser could not start") from None
                     self._origin = origin
                     self._navigating = True
                     self._requests = 0
@@ -325,7 +346,12 @@ class OwnedBrowser:
                 raise
             except Exception:
                 await self._close_resources()
-                raise ToolError("Owned browser operation failed or timed out") from None
+                message = (
+                    "Browser navigation failed or timed out"
+                    if kind == "browser.navigate"
+                    else "Browser page read failed or timed out"
+                )
+                raise ToolError(message) from None
             finally:
                 self._navigating = False
 
@@ -333,29 +359,42 @@ class OwnedBrowser:
         async with self._lock:
             if owner_connection is not None and self.owner_connection != owner_connection:
                 return
-            await self._close_resources()
+            if not await self._close_resources():
+                raise ToolError("Could not confirm isolated browser closure")
 
-    async def _close_resources(self) -> None:
-        browser, self._browser = self._browser, None
-        driver, self._driver = self._driver, None
+    @property
+    def _has_resources(self) -> bool:
+        return self._browser is not None or self._driver is not None or self._egress.has_resources
+
+    async def _close_resources(self) -> bool:
         self._context = self._page = self._origin = None
+        egress_closed = True
         try:
-            if browser:
+            if self._browser is not None:
                 try:
                     async with asyncio.timeout(3):
-                        await browser.close()
-                except TimeoutError:
-                    pass  # Driver shutdown below is the owned-process fallback.
+                        await self._browser.close()
+                except Exception:
+                    pass  # Keep the handle unless the owned driver confirms retirement.
+                else:
+                    self._browser = None
         finally:
             try:
-                if driver:
+                if self._driver is not None:
                     try:
                         async with asyncio.timeout(3):
-                            await driver.stop()
-                    except TimeoutError:
-                        pass  # Host-level process failure is best-effort, never a core hang.
+                            await self._driver.stop()
+                    except Exception:
+                        pass  # The handle can be retried on a later close.
+                    else:
+                        self._browser = self._driver = None
             finally:
-                await self._egress.close()
+                try:
+                    async with asyncio.timeout(3):
+                        await self._egress.close()
+                except Exception:
+                    egress_closed = False
+        return egress_closed and not self._has_resources
 
 
 class BrowserTool:

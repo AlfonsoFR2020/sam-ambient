@@ -1,7 +1,37 @@
 # Core Experience evidence — I through V and Visual Identity III
 
+**2026-10-23 V-E delta:** [session authority/recovery](CONVERSATION_SESSIONS.md)
+and [execution evidence](SESSION_CONTINUITY_VE.md) distinguish a reproduced missing
+rehydration snapshot from the older unattributed owner observation. New/Resume,
+launch preference, context isolation and interrupted-delivery preservation have
+deterministic coverage; UI/device/owner acceptance remains open. Public maintenance
+draft PR #8 is test-only, green and unmerged; documentation PR #7 remains separate.
+
+**2026-10-22 V-B delta:** [recognition integrity](SPEECH_RECOGNITION_VB.md) adds
+sealed utterances, cancellation/context/final-evidence gates, duration-bounded
+pre-roll, explicit locale normalization and safe metadata/errors. 256 distinct
+scoped Python / 71 frontend contract tests pass. Re-scored historical generated
+speech retains English 7.95% / Spanish 8.75% WER; no new accuracy/device acceptance.
+[Public documentation and editable SVGs](PUBLIC_DOCUMENTATION_VB.md) distinguish
+v0.2.5, unreleased `dev` and future capabilities. Structure/contrast/link checks are
+file-only; rendered diagram and connected-skin acceptance remain open.
+
+**2026-10-22 V-A delta:** [reliability evidence](CONVERSATION_RELIABILITY_VA.md)
+adds regression-driven typed-wait/session cleanup, explicit Stop and monitor
+retirement, cancellation guards and bounded discovery joins. 300 frontend /
+246 distinct scoped Python checks pass; final 19-case fault matrix repeats three
+times; one canonical build matches the source. Cold/typed stalls remain unattributed,
+and provider/device, shader/graphical, package and human acceptance stay open.
+
+**2026-10-21 Visual IV-D delta:** [integration record](INTEGRATION_VALIDATION_IVD.md)
+adds 290 frontend / 223 scoped Python passes, accepted-PCM long-delivery contracts,
+partial-renderer recovery repair and canonical compiled frontend provenance.
+October 21's owner observations concern Start Sam/v0.2.5. No browser/GLSL/GPU,
+live provider/audio, package or owner acceptance gate is closed by IV-D. Historical
+released acceptance matrices below retain their original scope and evidence.
+
 This is the post-Memory Foundation baseline and evidence index for **Basics Before
-Expansion**. Published v0.2.4 is unchanged. Automated evidence does not establish
+Expansion**. Published v0.2.4 and v0.2.5 tags are immutable. Automated evidence does not establish
 human acoustic, voice-persona or visual acceptance. The October 9 beta completed;
 no additional human session is available now.
 The **current** source/Python scope is [v0.2.5 readiness](RELEASE_READINESS_0.2.5.md);
@@ -9,6 +39,14 @@ The **current** source/Python scope is [v0.2.5 readiness](RELEASE_READINESS_0.2.
 the [October 9 beta delta below](#october-9-beta-delta)
 which updates [Core Experience V](#core-experience-v-current-matrix) without rewriting it.
 Earlier sections preserve historical evidence, not a second current task queue.
+
+**October 15 publication/continuity:** v0.2.5 is a verified source/Python pre-release
+at `dc64c5d180fb44cf7a29bf4d0d1ae2f853347709`. Windows/Ubuntu Quality, Package smoke
+and independent hosted Native package passed; only wheel/sdist/checksums are public.
+HQ4 publication record
+preserves exact evidence and limits. No new human visual/voice or clean-host installer
+acceptance follows. Visual Core continuity makes the
+current connected-skin gap and proposed next assignment explicit; ROADMAP owns order.
 
 ## Baseline before consolidation (2026-10-01)
 

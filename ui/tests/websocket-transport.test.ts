@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ControlCommand } from "../src/protocol/types";
 import { SAM_PROTOCOL_SUBPROTOCOL, WebSocketTransport } from "../src/transport/websocket";
 
@@ -39,6 +39,15 @@ class FakeSocket {
 }
 
 describe("WebSocket core transport", () => {
+  it("uses the private owner window's configured loopback endpoint", () => {
+    vi.stubGlobal("window", { samOwnerCoreUrl: "ws://127.0.0.1:18765" });
+    try {
+      expect(new WebSocketTransport().url).toBe("ws://127.0.0.1:18765");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("serializes commands and decodes incoming events on the real transport seam", async () => {
     const socket = new FakeSocket();
     let requestedProtocol = "";

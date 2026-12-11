@@ -1,11 +1,88 @@
 """Optional Chromium app window. Never terminate the user's browser."""
 
 import asyncio
+import json
+import logging
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+
+def prepare_translation_preferences(profile: Path) -> None:
+    """Disable translation only in Sam's isolated profile, preserving other prefs.
+
+    Chromium/Edge may offer translation despite HTML translate=no. Do not touch
+    the owner's normal browser profile or replace malformed/oversized settings.
+    """
+    preferences = profile / "Default" / "Preferences"
+    staged: Path | None = None
+    try:
+        if preferences.exists() and preferences.stat().st_size > 2 * 1024 * 1024:
+            return
+        if preferences.exists():
+            with preferences.open("rb") as source:
+                raw = source.read(2 * 1024 * 1024 + 1)
+            if len(raw) > 2 * 1024 * 1024:
+                return
+            existing = json.loads(raw)
+        else:
+            existing = {}
+        if not isinstance(existing, dict) or not isinstance(existing.get("translate", {}), dict):
+            return
+        translation = existing.get("translate", {})
+        if translation.get("enabled") is False:
+            return
+        existing["translate"] = {**translation, "enabled": False}
+        preferences.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=preferences.parent,
+            prefix="Preferences.sam-",
+            delete=False,
+        ) as target:
+            staged = Path(target.name)
+            json.dump(existing, target, ensure_ascii=False)
+        staged.replace(preferences)
+    except (OSError, ValueError):
+        log.warning("Sam profile translation preference could not be prepared")
+    finally:
+        if staged is not None:
+            try:
+                staged.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+_WINDOWS_BROWSERS = {
+    "edge": "Microsoft/Edge/Application/msedge.exe",
+    "chrome": "Google/Chrome/Application/chrome.exe",
+}
+
+
+def find_owner_browser(preference: str = "auto") -> str | None:
+    """Select an installed owner browser without handing authority to a normal tab."""
+    if preference not in {"auto", *_WINDOWS_BROWSERS}:
+        raise ValueError("Unsupported owner browser")
+    if os.name != "nt":
+        return find_app_browser() if preference == "auto" else None
+    # Chrome survived the same authenticated Windows launch that repeatedly failed in Edge.
+    names = ("chrome", "edge") if preference == "auto" else (preference,)
+    roots = (
+        os.environ.get("PROGRAMFILES"),
+        os.environ.get("PROGRAMFILES(X86)"),
+        os.environ.get("LOCALAPPDATA"),
+    )
+    for name in names:
+        for root in roots:
+            if root and (candidate := Path(root) / _WINDOWS_BROWSERS[name]).is_file():
+                return str(candidate)
+    return None
 
 
 def find_app_browser() -> str | None:
@@ -41,6 +118,7 @@ class AppWindow:
         if executable is None:
             return False
         self.profile.mkdir(parents=True, exist_ok=True)
+        prepare_translation_preferences(self.profile)
         self.process = subprocess.Popen(
             [
                 executable,

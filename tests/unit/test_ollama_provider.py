@@ -92,6 +92,10 @@ def test_only_loopback_ollama_is_classified_as_local() -> None:
 
     assert local_provider.data_boundary is DataBoundary.LOCAL
     assert remote_provider.data_boundary is DataBoundary.CLOUD
+    with pytest.raises(ValueError, match="loopback"):
+        OllamaProvider(
+            base_url="https://models.example", transport=transport, data_boundary=DataBoundary.LOCAL
+        )
 
 
 def test_health_and_model_discovery_include_provenance_and_license() -> None:
@@ -186,6 +190,29 @@ def test_truncated_native_stream_is_rejected() -> None:
                 cancellation=CancellationToken("cancel-truncated"),
             ):
                 pass
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("reason", ["error", "cancelled", "load", "unload", True])
+def test_non_chat_terminal_does_not_complete_partial_output(reason) -> None:
+    async def scenario() -> None:
+        transport = FakeTransport()
+        transport.stream = [
+            json.dumps({"message": {"content": "partial"}, "done": False}),
+            json.dumps({"done": True, "done_reason": reason}),
+        ]
+        provider = OllamaProvider(transport=transport)
+        events = []
+        with pytest.raises(ProviderResponseError, match="did not finish"):
+            async for event in provider.stream_chat(
+                [Message(MessageRole.USER, "fixture turn")],
+                (),
+                model="sam-model:latest",
+                cancellation=CancellationToken(),
+            ):
+                events.append(event.kind)
+        assert events == [ModelEventKind.TEXT_DELTA]
 
     asyncio.run(scenario())
 

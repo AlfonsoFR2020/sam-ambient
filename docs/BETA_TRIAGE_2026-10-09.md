@@ -1,13 +1,24 @@
 # October 9 owner beta — v0.2.4 closure triage
 
+The separate [October 21 record](BETA_TRIAGE_2026-10-21.md) tracks later owner
+observations and IV-C work. This October 9 evidence and its limits remain historical.
+
+[V-B's 2026-10-22 recognition increment](SPEECH_RECOGNITION_VB.md) repairs independently
+reproduced ownership, utterance and metadata defects, and preserves explicit en/es.
+It does not attribute this beta's poor natural bilingual accuracy, echo or device
+timing to those defects. Historical generated-corpus scores are unchanged.
+
+[V-A's 2026-10-22 offline campaign](CONVERSATION_RELIABILITY_VA.md) repairs separately
+reproduced typed-wait/cancellation/discovery-join failures. It does not retrospectively
+attribute or close this beta's long stalls, false speech or physical interruption gaps.
+
 This records the repair stage before candidate preparation. HQ subsequently
 authorized proportionate alpha acceptance of unreproduced voice/aesthetic limits;
 [current candidate evidence](ALPHA_CANDIDATE_0.2.4.md) supersedes the hold below.
 Findings and unknown causes remain, rather than being rewritten as solved.
 
-Source: complete HQ attachment `Texto pegado.txt`, its diagnostics/event dump and
-the supplied Edge/Controls/history screenshot. No personal audio or full chat dump
-is checked in. October 8 headless correctness was not physical/perceptual acceptance.
+Source: the historical beta report, owner-window observations and diagnostic findings.
+The original observation material is retained separately. October 8 headless correctness was not physical/perceptual acceptance.
 No second beta is available now; no release approval is inferred.
 
 ## Stage 1 — conversation and delivery

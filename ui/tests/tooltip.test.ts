@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { placeTooltip } from "../src/tooltip";
+import { placeTooltip, tooltipDismissesOnKey } from "../src/tooltip";
 
 const viewport = { width: 390, height: 844 };
+
+it("dismisses open help without stealing handled, composing or fullscreen Escape", () => {
+  const escapeKey = { key: "Escape", isComposing: false, defaultPrevented: false };
+  expect(tooltipDismissesOnKey(escapeKey, false)).toBe(true);
+  expect(tooltipDismissesOnKey(escapeKey, true)).toBe(false);
+  expect(tooltipDismissesOnKey({ ...escapeKey, isComposing: true }, false)).toBe(false);
+  expect(tooltipDismissesOnKey({ ...escapeKey, defaultPrevented: true }, false)).toBe(false);
+  expect(tooltipDismissesOnKey({ ...escapeKey, key: "Tab" }, false)).toBe(false);
+});
 
 describe("tooltip placement", () => {
   it("keeps a wide tooltip inside the left edge and opens below a top control", () => {

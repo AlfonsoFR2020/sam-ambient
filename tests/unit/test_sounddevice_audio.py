@@ -109,6 +109,44 @@ class BlockingInputStream(FakeInputStream):
         self._released.set()
 
 
+def test_repeated_input_cancellation_retains_lease_until_fake_close_completes():
+    async def scenario():
+        class SlowClose(BlockingInputStream):
+            def __init__(self):
+                super().__init__()
+                self.closing = threading.Event()
+                self.release_close = threading.Event()
+
+            def close(self):
+                self.closing.set()
+                self.release_close.wait(timeout=2)
+                super().close()
+
+        stream = SlowClose()
+        capture = SoundDeviceCapture(stream_factory=lambda **_: stream)
+        token = CancellationToken()
+
+        async def read():
+            async for _ in capture.frames(token):
+                pass
+
+        task = asyncio.create_task(read())
+        try:
+            assert await asyncio.to_thread(stream.reading.wait, 0.5)
+            token.cancel("ptt_release")
+            assert await asyncio.to_thread(stream.closing.wait, 0.5)
+            task.cancel()  # A focus/owner cancellation while close is already running.
+            for _ in range(4):
+                await asyncio.sleep(0)
+            assert not task.done(), "Capture ownership must outlive physical adapter cleanup"
+        finally:
+            stream.release_close.set()
+            await asyncio.gather(task, return_exceptions=True)
+        assert stream.closed
+
+    asyncio.run(scenario())
+
+
 class FakeOutputStream:
     def __init__(self, *, underflow: bool = False) -> None:
         self.underflow = underflow
@@ -314,5 +352,107 @@ def test_output_rejects_format_changes_and_wraps_open_failures() -> None:
         broken = SoundDeviceOutput(expected, stream_factory=fail_open)
         with pytest.raises(AudioDeviceError, match="failed to open audio output"):
             await broken.play(source(expected), CancellationToken("open"))
+
+    asyncio.run(scenario())
+
+
+def test_output_observes_only_accepted_pcm_in_bounded_blocks():
+    async def scenario():
+        audio_format = AudioFormat(sample_rate_hz=1_000)
+        stream = FakeOutputStream()
+        observed = []
+        pcm = array("h", [1_000] * 40 + [0] * 40 + [5_000] * 25).tobytes()
+
+        async def source():
+            # A whole utterance may be synthesized before the output pulls it.
+            assert observed == []
+            yield AudioFrame(audio_format, pcm, 0, 99)
+
+        async def accepted(frame):
+            assert stream.writes[-1] == frame.data
+            assert stream.started and not stream.stopped
+            observed.append(frame)
+
+        await SoundDeviceOutput(audio_format, stream_factory=lambda **_: stream).play(
+            source(), CancellationToken("observed"), on_frame=accepted
+        )
+        assert b"".join(frame.data for frame in observed) == pcm
+        assert [frame.duration_ms for frame in observed] == [20] * 5 + [5]
+        assert [frame.sequence for frame in observed] == list(range(6))
+        assert stream.stopped and stream.closed
+
+    asyncio.run(scenario())
+
+
+def test_delayed_or_cancelled_write_never_reports_unaccepted_audio():
+    async def scenario():
+        stream = BlockingOutputStream()
+        token = CancellationToken("delayed-write")
+        observed = []
+
+        async def source():
+            yield AudioFrame(AudioFormat(), b"\1\0" * 320, 0, 0)
+
+        async def accepted(frame):
+            observed.append(frame)
+
+        task = asyncio.create_task(
+            SoundDeviceOutput(AudioFormat(), stream_factory=lambda **_: stream).play(
+                source(), token, on_frame=accepted
+            )
+        )
+        try:
+            assert await asyncio.to_thread(stream.writing.wait, 1)
+            assert observed == []
+            token.cancel("owner stop")
+            with pytest.raises(OperationCancelled):
+                await task
+            assert observed == []
+        finally:
+            stream.abort()
+            await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(scenario())
+
+
+def test_optional_meter_failure_cannot_abort_delivery():
+    async def scenario():
+        stream = FakeOutputStream()
+
+        async def source():
+            for sequence in range(3):
+                yield AudioFrame(AudioFormat(), b"\1\0" * 320, sequence * 20, sequence)
+
+        async def unavailable(_frame):
+            raise RuntimeError("optional visual observer unavailable")
+
+        await SoundDeviceOutput(AudioFormat(), stream_factory=lambda **_: stream).play(
+            source(), CancellationToken("optional-meter"), on_frame=unavailable
+        )
+        assert len(stream.writes) == 3
+        assert stream.stopped and not stream.aborted
+
+    asyncio.run(scenario())
+
+
+def test_output_token_cancellation_from_last_write_retires_the_stream() -> None:
+    async def scenario() -> None:
+        stream = FakeOutputStream()
+        audio_format = AudioFormat(sample_rate_hz=1_000)
+        output = SoundDeviceOutput(audio_format, stream_factory=lambda **_: stream)
+        token = CancellationToken("observed-stop")
+
+        async def source() -> AsyncIterator[AudioFrame]:
+            yield AudioFrame(audio_format, b"\0" * 80, monotonic_ms=0, sequence=0)
+
+        async def stop_after_first_write(_frame: AudioFrame) -> None:
+            token.cancel("stop_speaking")
+
+        with pytest.raises(OperationCancelled) as stopped:
+            await output.play(source(), token, on_frame=stop_after_first_write)
+        assert stopped.value.cancellation_id == "observed-stop"
+        assert stopped.value.reason == "stop_speaking"
+        assert len(stream.writes) == 1
+        assert stream.aborted and stream.closed and not stream.stopped
 
     asyncio.run(scenario())

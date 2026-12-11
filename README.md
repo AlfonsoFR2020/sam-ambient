@@ -90,7 +90,7 @@ Python, React/TypeScript, procedural WebGL rendering, SQLite and replaceable mod
 - [Architecture and trust boundaries](https://github.com/AlfonsoFR2020/sam-ambient/blob/v0.3.0/docs/ARCHITECTURE.md) · [System diagram](https://github.com/AlfonsoFR2020/sam-ambient/blob/v0.3.0/docs/diagrams/sam-system-architecture.svg) · [Owner authority](https://github.com/AlfonsoFR2020/sam-ambient/blob/v0.3.0/docs/OWNER_AUTHORITY.md)
 - [v0.3.0 source](https://github.com/AlfonsoFR2020/sam-ambient/tree/v0.3.0) · [Development documentation](https://github.com/AlfonsoFR2020/sam-ambient/tree/dev/docs) · [Contributing](https://github.com/AlfonsoFR2020/sam-ambient/blob/v0.3.0/CONTRIBUTING.md) · [Security](SECURITY.md)
 
-The default `main` branch retains the older source baseline; use the v0.3.0 release or tag for the current published version.
+The default `main` branch carries the published v0.3.0 source and this first-use guide. Download the wheel from the release for an ordinary Windows installation.
 
 ## About
 

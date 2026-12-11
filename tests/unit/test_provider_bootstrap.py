@@ -19,6 +19,81 @@ from sam_ambient.runtime import (
 from tests.unit.test_conversation_context import ConversationProvider
 
 
+def test_passive_lm_discovery_does_not_wake_a_stopped_application(monkeypatch):
+    monkeypatch.setattr(discovery, "find_lms", lambda: "fixture-lms")
+    status = AsyncMock(return_value={"status": "not-running"})
+    inventory = AsyncMock()
+    bootstrap = AsyncMock()
+    monkeypatch.setattr(discovery, "lms_status", status)
+    monkeypatch.setattr(discovery, "lms_models", inventory)
+    monkeypatch.setattr(discovery, "bootstrap_service", bootstrap)
+    monkeypatch.setattr(discovery, "probe_service", AsyncMock())
+    result = asyncio.run(
+        discovery.discover_local(provider="lm-studio", model="gemma", bootstrap=True)
+    )
+    lm = next(item for item in result.services if item.id == "lm-studio")
+    assert lm.cli_state == "daemon_stopped"
+    assert "stopped" in lm.detail and result.selected is None and result.pending_model == "gemma"
+    status.assert_awaited_once_with("fixture-lms", "daemon")
+    inventory.assert_not_awaited()
+    bootstrap.assert_not_awaited()
+
+
+def test_configured_lm_endpoint_uses_native_v1_instances_without_cli(monkeypatch):
+    requested = []
+    host = "http://127.0.0.1:18456"
+
+    class Transport:
+        def __init__(self, **kwargs):
+            pass
+
+        async def request_json(self, method, url, **kwargs):
+            requested.append(url)
+            if url.endswith("/api/tags"):
+                return {"models": []}
+            assert url.startswith(host)
+            if url.endswith("/api/v1/models"):
+                return {
+                    "models": [
+                        {
+                            "type": "llm",
+                            "key": "gemma",
+                            "loaded_instances": [{"id": "gemma-local"}],
+                        },
+                        {"type": "llm", "key": "cold", "loaded_instances": []},
+                    ]
+                }
+            assert url == host + "/v1/models"
+            return {"data": [{"id": "gemma"}, {"id": "cold"}]}
+
+        async def aclose(self):
+            pass
+
+    cli = AsyncMock()
+    bootstrap = AsyncMock()
+    monkeypatch.setattr(discovery, "lms_status", cli)
+    monkeypatch.setattr(discovery, "bootstrap_service", bootstrap)
+    monkeypatch.setattr(discovery, "HttpxJsonTransport", Transport)
+    aliases = ("gemma-local", "cold")
+    selected, unavailable = [
+        asyncio.run(
+            discovery.discover_local(
+                provider="lm-studio", base_url=host + "/v1", model=model, bootstrap=True
+            )
+        )
+        for model in aliases
+    ]
+    assert selected.model == aliases[0]
+    assert selected.selected.inventory_source == "native_v1"
+    assert selected.selected.installed_models == ["cold", "gemma"]
+    assert selected.selected.models == [aliases[0]]
+    assert unavailable.selected is None and unavailable.pending_model == "cold"
+    assert "installed but not loaded" in unavailable.reason
+    assert not any("/api/v0/" in path for path in requested)
+    cli.assert_not_awaited()
+    bootstrap.assert_not_awaited()
+
+
 def test_stopped_lms_starts_and_loads_existing_preferred_model(monkeypatch):
     commands = []
     service = discovery.LocalService("lm-studio", discovery.LM_STUDIO_URL, "lms.exe")
@@ -50,7 +125,7 @@ def test_stopped_lms_starts_and_loads_existing_preferred_model(monkeypatch):
         assert "--ttl" in commands[1]
         assert service.started_by_sam and service.models == ["previous"]
         assert owned == []  # Shared LM daemon/server is not a privately owned child.
-        assert "eligible" in service.detail
+        assert "manage server shutdown in LM Studio" in service.detail
 
     asyncio.run(scenario())
 
@@ -228,61 +303,37 @@ def test_owned_ollama_child_is_reaped_but_running_services_are_not(monkeypatch):
     asyncio.run(scenario())
 
 
-def test_quit_cleanup_uses_independent_service_and_model_ownership(monkeypatch):
-    commands = []
-
-    async def command(argv, **options):
-        commands.append((argv, options))
-
-    async def probe(service):
-        service.running = True
-        if any(argv[1:2] == ("unload",) for argv, _ in commands):
-            service.models = []
-
+def test_lm_studio_quit_reports_independent_model_and_server_identity_uncertainty(monkeypatch):
+    command = AsyncMock()
+    probe = AsyncMock()
     monkeypatch.setattr(discovery, "_local_command", command)
     monkeypatch.setattr(discovery, "probe_service", probe)
-    monkeypatch.setattr(discovery, "lms_status", AsyncMock(return_value={"running": False}))
 
     async def scenario():
-        external = discovery.LocalService(
-            "lm-studio", discovery.LM_STUDIO_URL, "lms", True, ["external"]
-        )
-        await discovery.Discovery([external], external, "external", "reused").aclose(
-            intent=discovery.LifecycleIntent.QUIT,
-            policy=discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
-        )
-        assert commands == []
-
-        mixed = discovery.LocalService(
+        service = discovery.LocalService(
             "lm-studio",
             discovery.LM_STUDIO_URL,
             "lms",
             True,
-            ["sam-model"],
-            models_loaded_by_sam=["sam-model"],
-        )
-        results = await discovery.Discovery([mixed], mixed, "sam-model", "loaded").aclose(
-            intent=discovery.LifecycleIntent.QUIT,
-            policy=discovery.CleanupPolicy("unload_if_sam_loaded", "keep"),
-        )
-        assert commands == [(("lms", "unload", "sam-model"), {"timeout_s": 8})]
-        assert results[0].status is discovery.CleanupStatus.SUCCEEDED
-
-        commands.clear()
-        owned = discovery.LocalService(
-            "lm-studio",
-            discovery.LM_STUDIO_URL,
-            "lms",
-            True,
-            ["sam-model"],
+            ["same-alias"],
             started_by_sam=True,
-            models_loaded_by_sam=["sam-model"],
+            server_running=True,
+            inventory_source="native_v1",
         )
-        await discovery.Discovery([owned], owned, "sam-model", "started").aclose(
+        snapshot = discovery.Discovery([service], service, "same-alias", "fixture")
+        results = await snapshot.aclose(
             intent=discovery.LifecycleIntent.QUIT,
             policy=discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
         )
-        assert [item[0][1] for item in commands] == ["unload", "server"]
+        assert [(result.resource, result.status) for result in results] == [
+            ("model", discovery.CleanupStatus.SKIPPED),
+            ("provider", discovery.CleanupStatus.SKIPPED),
+        ]
+        assert "model load ownership" in results[0].detail
+        assert "server ownership" in results[1].detail
+        assert service.models == ["same-alias"] and service.running and service.server_running
+        command.assert_not_awaited()
+        probe.assert_not_awaited()
 
     asyncio.run(scenario())
 
@@ -296,7 +347,7 @@ def test_reused_lm_studio_exit_preferences_report_skips_without_touching_service
             "lm-studio", discovery.LM_STUDIO_URL, "lms", True, ["already-loaded"]
         )
         item = discovery.Discovery([service], service, "already-loaded", "reused")
-        assert item.to_dict()["providers"][0]["selected_model_loaded_by_sam"] is False
+        assert "selected_model_loaded_by_sam" not in item.to_dict()["providers"][0]
         assert (
             await discovery.cleanup_discoveries(
                 [item], intent=discovery.LifecycleIntent.QUIT, policy=discovery.CleanupPolicy()
@@ -334,231 +385,38 @@ def test_reused_lm_studio_exit_preferences_report_skips_without_touching_service
     asyncio.run(scenario())
 
 
-def test_rescan_snapshots_cleanup_once_with_unload_before_stop_and_failure_isolated(monkeypatch):
-    commands: list[tuple[str, ...]] = []
-
-    async def command(argv, **_options):
-        commands.append(argv)
-
-    async def probe(service):
-        service.running = True
-        service.models = [] if any(argv[1] == "unload" for argv in commands) else ["sam-loaded"]
-
+def test_rescan_and_restart_do_not_widen_cleanup_authority(monkeypatch):
+    command = AsyncMock()
     monkeypatch.setattr(discovery, "_local_command", command)
-    monkeypatch.setattr(discovery, "probe_service", probe)
-    monkeypatch.setattr(discovery, "lms_status", AsyncMock(return_value={"running": False}))
+    policy = discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started")
 
     async def scenario():
         first = discovery.LocalService(
-            "lm-studio",
-            discovery.LM_STUDIO_URL,
-            "lms",
-            True,
-            ["sam-loaded"],
-            started_by_sam=True,
-            models_loaded_by_sam=["sam-loaded"],
+            "lm-studio", discovery.LM_STUDIO_URL, "lms", True, ["sam-loaded"], started_by_sam=True
         )
-        refreshed = discovery.LocalService(
-            "lm-studio",
-            discovery.LM_STUDIO_URL,
-            "lms",
-            True,
-            ["sam-loaded"],
-            started_by_sam=True,
-            models_loaded_by_sam=["sam-loaded"],
+        rescanned = discovery.LocalService(
+            "lm-studio", discovery.LM_STUDIO_URL, "lms", True, ["sam-loaded"]
         )
-        snapshots = [
-            discovery.Discovery([first], first, "sam-loaded", "start"),
-            discovery.Discovery([refreshed], refreshed, "sam-loaded", "refresh"),
-        ]
-        assert snapshots[-1].to_dict()["providers"][0]["selected_model_loaded_by_sam"]
+        original = discovery.Discovery([first], first, "sam-loaded", "bootstrap")
+        current = discovery.Discovery([rescanned], rescanned, "sam-loaded", "rescan")
+        assert await original.aclose(intent=discovery.LifecycleIntent.RESTART, policy=policy) == ()
         results = await discovery.cleanup_discoveries(
-            snapshots,
-            intent=discovery.LifecycleIntent.QUIT,
-            policy=discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
+            [original, current], intent=discovery.LifecycleIntent.QUIT, policy=policy
         )
-        assert [argv[1:3] for argv in commands] == [("unload", "sam-loaded"), ("server", "stop")]
-        assert [result.status for result in results] == [
-            discovery.CleanupStatus.SUCCEEDED,
-            discovery.CleanupStatus.SUCCEEDED,
+        assert [(result.resource, result.status) for result in results] == [
+            ("model", discovery.CleanupStatus.SKIPPED),
+            ("provider", discovery.CleanupStatus.SKIPPED),
         ]
+        assert rescanned.running and rescanned.models == ["sam-loaded"]
         assert (
             await discovery.cleanup_discoveries(
-                snapshots,
-                intent=discovery.LifecycleIntent.QUIT,
-                policy=discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
-            )
-            == ()
-        )
-        assert len(commands) == 2
-
-        commands.clear()
-
-        async def fail_unload(argv, **_options):
-            commands.append(argv)
-            if argv[1] == "unload":
-                raise RuntimeError("fake failure")
-
-        monkeypatch.setattr(discovery, "_local_command", fail_unload)
-        service = discovery.LocalService(
-            "lm-studio",
-            discovery.LM_STUDIO_URL,
-            "lms",
-            True,
-            ["sam-loaded"],
-            started_by_sam=True,
-            models_loaded_by_sam=["sam-loaded"],
-        )
-        results = await discovery.cleanup_discoveries(
-            [discovery.Discovery([service], service, "sam-loaded", "started")],
-            intent=discovery.LifecycleIntent.QUIT,
-            policy=discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
-        )
-        assert [result.status for result in results] == [
-            discovery.CleanupStatus.FAILED,
-            discovery.CleanupStatus.SUCCEEDED,
-        ]
-        assert [argv[1] for argv in commands] == ["unload", "server"]
-
-    asyncio.run(scenario())
-
-
-def test_restart_rescan_and_unsupported_cleanup_never_widen_ownership(monkeypatch):
-    command = AsyncMock()
-    monkeypatch.setattr(discovery, "_local_command", command)
-
-    async def scenario():
-        model = discovery.LocalService(
-            "ollama",
-            "http://127.0.0.1:11434",
-            "ollama",
-            True,
-            ["chat"],
-            models_loaded_by_sam=["chat"],
-        )
-        result = discovery.Discovery([model], model, "chat", "fixture")
-        assert (
-            await result.aclose(
-                intent=discovery.LifecycleIntent.RESTART,
-                policy=discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
+                [original, current], intent=discovery.LifecycleIntent.QUIT, policy=policy
             )
             == ()
         )
         command.assert_not_awaited()
 
-        # A separately discovered service has no inherited cleanup authority.
-        rescanned = discovery.LocalService(
-            "lm-studio", discovery.LM_STUDIO_URL, "lms", True, ["chat"]
-        )
-        await discovery.Discovery([rescanned], rescanned, "chat", "rescanned").aclose(
-            intent=discovery.LifecycleIntent.QUIT,
-            policy=discovery.CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
-        )
-        command.assert_not_awaited()
-
-        unsupported = discovery.LocalService(
-            "ollama",
-            "http://127.0.0.1:11434",
-            "ollama",
-            True,
-            ["chat"],
-            models_loaded_by_sam=["chat"],
-        )
-        results = await discovery.Discovery([unsupported], unsupported, "chat", "fixture").aclose(
-            intent=discovery.LifecycleIntent.QUIT,
-            policy=discovery.CleanupPolicy("unload_if_sam_loaded", "keep"),
-        )
-        assert results[0].status is discovery.CleanupStatus.UNSUPPORTED
-
     asyncio.run(scenario())
-
-
-def test_cleanup_does_not_claim_success_from_cli_exit_alone(monkeypatch):
-    async def present(service):
-        service.running = True
-        service.models = ["still-loaded"]
-
-    monkeypatch.setattr(discovery, "probe_service", present)
-    monkeypatch.setattr(discovery, "_local_command", AsyncMock())
-    monkeypatch.setattr(discovery, "lms_status", AsyncMock(return_value={"running": True}))
-
-    async def scenario():
-        service = discovery.LocalService(
-            "lm-studio",
-            discovery.LM_STUDIO_URL,
-            "lms",
-            True,
-            ["still-loaded"],
-            started_by_sam=True,
-        )
-        unloaded = await discovery.unload_owned_model(service, "still-loaded")
-        stopped = await discovery.stop_owned_service(service, [])
-        assert unloaded.status is discovery.CleanupStatus.FAILED
-        assert stopped.status is discovery.CleanupStatus.FAILED
-        assert service.running
-
-    asyncio.run(scenario())
-
-
-def test_model_cleanup_already_absent_and_timeout_are_bounded(monkeypatch):
-    async def probe_absent(service):
-        service.running = True
-        service.models = []
-
-    monkeypatch.setattr(discovery, "probe_service", probe_absent)
-    command = AsyncMock()
-    monkeypatch.setattr(discovery, "_local_command", command)
-
-    async def scenario():
-        service = discovery.LocalService(
-            "lm-studio",
-            discovery.LM_STUDIO_URL,
-            "lms",
-            True,
-            ["gone"],
-            models_loaded_by_sam=["gone"],
-        )
-        result = await discovery.unload_owned_model(service, "gone")
-        assert result.status is discovery.CleanupStatus.SUCCEEDED
-        assert result.detail == "already absent"
-        command.assert_not_awaited()
-
-        async def probe_present(item):
-            item.running = True
-            item.models = ["slow"]
-
-        monkeypatch.setattr(discovery, "probe_service", probe_present)
-        command.side_effect = TimeoutError("fixture")
-        result = await discovery.unload_owned_model(service, "slow")
-        assert result.status is discovery.CleanupStatus.FAILED
-        assert command.call_args.kwargs["timeout_s"] == 8
-
-    asyncio.run(scenario())
-
-
-def test_supervisor_scoped_model_provenance_restores_only_current_loaded_models():
-    from sam_ambient.cli import (
-        _instance_resource_ownership,
-        _restore_instance_resource_ownership,
-    )
-
-    current = discovery.LocalService(
-        "lm-studio", discovery.LM_STUDIO_URL, "lms", True, ["still-loaded"]
-    )
-    result = discovery.Discovery([current], current, "still-loaded", "fixture")
-    _restore_instance_resource_ownership(
-        result,
-        {
-            "lm_studio_models": ["still-loaded", "externally-unloaded"],
-            "lm_studio_service_started": True,
-        },
-    )
-    assert current.models_loaded_by_sam == ["still-loaded"]
-    assert current.started_by_sam
-    assert _instance_resource_ownership(result) == {
-        "lm_studio_models": ["still-loaded"],
-        "lm_studio_service_started": True,
-    }
 
 
 def test_runtime_rescan_hot_adopts_ready_local_provider(tmp_path):
@@ -820,6 +678,43 @@ def test_committed_route_snapshot_does_not_follow_mutable_runtime_selection(tmp_
             await runtime.close()
 
     asyncio.run(scenario())
+
+
+def test_explicit_compatible_route_preserves_alias_through_503_and_rejects_other_ids(monkeypatch):
+    from sam_ambient.adapters.http import HttpStatusError
+
+    advertised = None
+
+    async def request(self, method, url, **kwargs):
+        if url != "http://127.0.0.1:18884/v1/models":
+            raise OSError("other endpoint")
+        if advertised is None:
+            raise HttpStatusError(503, "private provider body")
+        return {"data": [{"id": advertised}]}
+
+    monkeypatch.setattr(discovery, "find_lms", lambda: None)
+    monkeypatch.setattr(discovery.HttpxJsonTransport, "request_json", request)
+
+    def scan():
+        return asyncio.run(
+            discovery.discover_local(
+                provider="openai-compatible",
+                base_url="http://127.0.0.1:18884/v1",
+                model="gemma",
+                bootstrap=True,
+            )
+        )
+
+    blocked = scan()
+    assert blocked.selected is None and blocked.pending_model == "gemma"
+    assert "HTTP 503" in blocked.reason and "private provider body" not in blocked.reason
+    advertised = "other"
+    mismatch = scan()
+    assert mismatch.selected is None and mismatch.pending_model == "gemma"
+    assert "requested alias" in mismatch.reason
+    advertised = "gemma"
+    available = scan()
+    assert available.model == "gemma" and available.owned_processes == []
 
 
 def test_embedding_models_and_unverified_ollama_capabilities_rejected(monkeypatch):

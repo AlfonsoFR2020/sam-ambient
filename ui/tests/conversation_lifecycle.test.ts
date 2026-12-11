@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { presencePresentation } from "../src/presence";
 import type { ProtocolEvent } from "../src/protocol/types";
 import { reduceProtocolEvent, resetUiState, withConnection } from "../src/state/reducer";
 
@@ -19,6 +20,24 @@ const event = (
 });
 
 describe("conversation identity projection", () => {
+  it("presents a correlated response timeout and rejects late partial text", () => {
+    const events = [
+      event("system.ready", 1, { state: "IDLE", provider: "fake", model: "test" }),
+      event("transcript.final", 2, { role: "user", text: "Keep this request" }, "turn", "gen"),
+      event("voice.state_changed", 3, { to: "THINKING" }, "turn", "gen"),
+      event(
+        "component.error",
+        4,
+        { component: "model", outcome: "timeout", reason: "Deadline exceeded" },
+        "turn",
+        "gen",
+      ),
+      event("model.delta", 5, { text: "Late content" }, "turn", "gen"),
+    ];
+    const state = events.reduce(reduceProtocolEvent, withConnection(resetUiState(), "connected"));
+    expect(state.transcript.map((entry) => entry.text)).toEqual(["Keep this request"]);
+    expect(presencePresentation(state).detail).toContain("Response timed out");
+  });
   it("records a typed local-control outcome without adopting a conversation turn", () => {
     const state = reduceProtocolEvent(
       resetUiState(),

@@ -1,19 +1,23 @@
 import asyncio
 import os
+import stat
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from sam_ambient.core.tools import workspace_read
 from sam_ambient.core.tools.filesystem import (
     AuthorizedPaths,
     AuthorizedRoot,
     FilesListTool,
     FilesReadTool,
     FilesSearchTool,
+    FilesStatTool,
     PathAuthorizationError,
 )
-from sam_ambient.core.turns import CancellationToken
+from sam_ambient.core.tools.models import ToolError
+from sam_ambient.core.turns import CancellationToken, OperationCancelled
 
 
 def authorized_paths(root: Path) -> AuthorizedPaths:
@@ -237,3 +241,145 @@ def test_recursive_search_bounds_matches_excerpts_and_files(tmp_path: Path) -> N
     assert result.data["files_scanned"] <= 4
     assert all(len(match["excerpt"]) <= 32 for match in result.data["matches"])
     assert all(match["path"].endswith(".txt") for match in result.data["matches"])
+
+
+def test_inspect_reports_metadata_and_read_returns_selected_lines(tmp_path: Path) -> None:
+    (tmp_path / "notes.txt").write_bytes(b"first\nsecond\nthird\nfourth\n")
+    paths = authorized_paths(tmp_path)
+    arguments = {"root": "workspace", "path": "notes.txt"}
+
+    metadata = run_tool(FilesStatTool(paths), arguments).data
+    assert metadata["kind"] == "file" and metadata["size"] == 26
+    assert metadata["path"] == "notes.txt" and "content" not in metadata
+
+    result = run_tool(FilesReadTool(paths), {**arguments, "start_line": 2, "max_lines": 2})
+    assert result.data["content"] == "second\nthird\n"
+    assert result.data["start_line"] == 2 and result.data["lines_returned"] == 2
+    assert result.truncated is True
+
+
+def test_search_followups_require_original_file_observation(tmp_path: Path) -> None:
+    filename = tmp_path / "notes.txt"
+    filename.write_text("first\nneedle\n", encoding="utf-8")
+    paths = authorized_paths(tmp_path)
+    root = {"root": "workspace"}
+    match = run_tool(FilesSearchTool(paths), {**root, "query": "needle"}).data["matches"][0]
+    args = {**root, "path": match["path"], "observation": match["observation"]}
+    assert run_tool(FilesStatTool(paths), args).data["kind"] == "file"
+    assert "needle" in run_tool(FilesReadTool(paths), {**args, "start_line": 2}).data["content"]
+    other = tmp_path / "other.txt"
+    other.write_text("first\nneedle\n", encoding="utf-8")
+    with pytest.raises(ToolError, match="observation is stale"):
+        run_tool(FilesReadTool(paths), {**args, "path": "other.txt"})
+    other.replace(filename)
+    for tool in (FilesStatTool(paths), FilesReadTool(paths)):
+        with pytest.raises(ToolError, match="observation is stale"):
+            run_tool(tool, args)
+
+
+def test_registered_root_identity_does_not_follow_a_replacement_directory(tmp_path: Path) -> None:
+    root = tmp_path / "workspace"
+    root.mkdir()
+    paths = authorized_paths(root)
+    root.rename(tmp_path / "retired")
+    root.mkdir()
+    (root / "outside.txt").write_text("private needle", encoding="utf-8")
+
+    for tool, arguments in (
+        (FilesListTool(paths), {}),
+        (FilesReadTool(paths), {"path": "outside.txt"}),
+        (FilesStatTool(paths), {"path": "outside.txt"}),
+        (FilesSearchTool(paths), {"query": "needle"}),
+    ):
+        with pytest.raises(PathAuthorizationError, match="identity"):
+            run_tool(tool, {"root": "workspace", **arguments})
+
+
+def test_metadata_and_read_reject_hard_link_aliases_and_search_skips_them(tmp_path: Path) -> None:
+    root, external = tmp_path / "workspace", tmp_path / "external.txt"
+    root.mkdir()
+    external.write_text("private needle", encoding="utf-8")
+    try:
+        os.link(external, root / "alias.txt")
+    except OSError as error:
+        pytest.skip(f"hard link fixtures are unavailable: {error}")
+    paths = authorized_paths(root)
+    arguments = {"root": "workspace", "path": "alias.txt"}
+
+    for tool in (FilesStatTool(paths), FilesReadTool(paths)):
+        with pytest.raises(PathAuthorizationError, match="link"):
+            run_tool(tool, arguments)
+    result = run_tool(FilesSearchTool(paths), {"root": "workspace", "query": "needle"})
+    assert result.data["matches"] == []
+
+
+def test_read_rejects_even_a_symlink_to_another_workspace_file(tmp_path: Path) -> None:
+    target = tmp_path / "note.txt"
+    target.write_text("inside", encoding="utf-8")
+    try:
+        (tmp_path / "alias.txt").symlink_to(target)
+    except OSError as error:
+        pytest.skip(f"symlink creation is unavailable on this platform: {error}")
+    paths = authorized_paths(tmp_path)
+    with pytest.raises(PathAuthorizationError, match="link"):
+        run_tool(FilesReadTool(paths), {"root": "workspace", "path": "alias.txt"})
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows reparse flags are platform-specific")
+def test_workspace_tools_reject_a_reparse_handle_before_opening_a_child(tmp_path, monkeypatch):
+    (tmp_path / "escape").mkdir()
+    (tmp_path / "escape" / "note.txt").write_bytes(b"outside")
+    paths = authorized_paths(tmp_path)
+    kernel = workspace_read._kernel
+    create_file = kernel.CreateFileW
+    get_information = kernel.GetFileInformationByHandleEx
+    opened = {}
+
+    def create(path, *arguments):
+        handle = create_file(path, *arguments)
+        opened[handle] = path
+        return handle
+
+    def information(handle, info_class, attributes, length):
+        result = get_information(handle, info_class, attributes, length)
+        if opened[handle].endswith("\\escape"):
+            attributes[0] |= stat.FILE_ATTRIBUTE_REPARSE_POINT
+        return result
+
+    monkeypatch.setattr(kernel, "CreateFileW", create)
+    monkeypatch.setattr(kernel, "GetFileInformationByHandleEx", information)
+    for tool in (FilesReadTool(paths), FilesStatTool(paths)):
+        with pytest.raises(PathAuthorizationError, match="reparse point"):
+            run_tool(tool, {"root": "workspace", "path": "escape/note.txt"})
+    assert not any(path.endswith("\\note.txt") for path in opened.values())
+
+
+def test_search_uses_one_total_byte_budget_across_files(tmp_path: Path) -> None:
+    (tmp_path / "first.txt").write_bytes(b"1234\n")
+    (tmp_path / "second.txt").write_bytes(b"needle\n")
+    result = run_tool(
+        FilesSearchTool(authorized_paths(tmp_path), max_total_bytes=8),
+        {"root": "workspace", "query": "needle"},
+    )
+    assert result.truncated is True
+    assert result.data["matches"] == []
+    assert result.data["bytes_scanned"] == 5
+
+
+def test_search_reports_source_columns_after_casefold_expansion(tmp_path: Path) -> None:
+    (tmp_path / "unicode.txt").write_text("Straße Needle", encoding="utf-8")
+    result = run_tool(
+        FilesSearchTool(authorized_paths(tmp_path)), {"root": "workspace", "query": "needle"}
+    )
+    assert result.data["matches"][0]["column"] == 8
+
+
+def test_cancelled_search_does_not_probe_the_target(tmp_path: Path) -> None:
+    token = CancellationToken("workspace-search-cancel")
+    token.cancel("owner retired")
+    with pytest.raises(OperationCancelled, match="owner retired"):
+        asyncio.run(
+            FilesSearchTool(authorized_paths(tmp_path)).execute(
+                {"root": "workspace", "path": "missing", "query": "needle"}, token
+            )
+        )

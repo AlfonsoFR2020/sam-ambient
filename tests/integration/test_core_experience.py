@@ -72,6 +72,10 @@ class Stt:
         fail = self.fail
 
         class Stream:
+            @property
+            def context(self):
+                return context
+
             async def push_audio(self, frame, token):
                 token.raise_if_cancelled()
 
@@ -135,13 +139,11 @@ async def core_experience_scenario(root: Path, language="es"):
         True,
         ["chat"],
         started_by_sam=True,
-        models_loaded_by_sam=["chat"],
     )
     snapshots = [Discovery([service], service, "chat", "synthetic bootstrap")]
 
     async def refresh(_provider, _model):
         service.models = ["chat"]
-        service.models_loaded_by_sam = ["chat"]
         return ProviderRefresh(
             provider,
             "chat",
@@ -158,9 +160,8 @@ async def core_experience_scenario(root: Path, language="es"):
         )
 
     async def unload(_provider, _model):
-        assert _provider == provider.id and _model == "chat"
+        assert _provider is provider and _model == "chat"
         service.models.clear()
-        service.models_loaded_by_sam.clear()
         return ProviderRefresh(
             None,
             None,
@@ -193,6 +194,7 @@ async def core_experience_scenario(root: Path, language="es"):
         audio_output=SoundDeviceOutput(AudioFormat(), stream_factory=output_factory),
         provider_refresher=refresh,
         provider_unloader=unload,
+        provider_unload_allowed=lambda p, m: p is provider and m == "chat",
         owner_session=owner,
     )
     records = []
@@ -344,31 +346,20 @@ async def core_experience_scenario(root: Path, language="es"):
     assert stt.closed and speech.closed and all(stream.closed for stream in output_streams)
     assert not runtime.owner_actions.owner.active
     assert not runtime._tasks
-    commands = []
 
     async def command(argv, **_options):
-        commands.append(argv[1:])
-        service.models.clear()
+        raise AssertionError(f"Unverified LM Studio resource reached the CLI: {argv[1:]}")
 
-    async def probe(item):
-        item.running = True
-        item.models = service.models.copy()
-
-    async def status(*_args):
-        return {"running": False}
-
-    with (
-        patch("sam_ambient.adapters.local_discovery._local_command", command),
-        patch("sam_ambient.adapters.local_discovery.probe_service", probe),
-        patch("sam_ambient.adapters.local_discovery.lms_status", status),
-    ):
+    with patch("sam_ambient.adapters.local_discovery._local_command", command):
         result = await cleanup_discoveries(
             snapshots,
             intent=LifecycleIntent.QUIT,
             policy=CleanupPolicy("unload_if_sam_loaded", "stop_if_sam_started"),
         )
-    assert commands == [("unload", "chat"), ("server", "stop")]
-    assert all(item.status.value == "succeeded" for item in result)
+    assert [(item.resource, item.status.value) for item in result] == [
+        ("model", "skipped"),
+        ("provider", "skipped"),
+    ]
     return [event.to_dict() for event in records]
 
 
