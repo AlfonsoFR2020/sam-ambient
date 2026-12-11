@@ -6,7 +6,7 @@
 <p align="center"><strong>Your models. Your computer. A living intelligence.</strong></p>
 <p align="center">
   <a href="https://github.com/AlfonsoFR2020/sam-ambient/releases/tag/v0.3.0"><strong>Try v0.3.0</strong></a> ·
-  <a href="#get-started">Quick start</a> ·
+  <a href="docs/FIRST_USE.md">First-use guide</a> ·
   <a href="https://github.com/AlfonsoFR2020/sam-ambient/blob/dev/docs/USER_GUIDE.md">User guide</a> ·
   <a href="#whats-next">What's next</a>
 </p>
@@ -54,7 +54,7 @@ Choose your loaded model in **Controls → System**, then try a typed request. E
 
 <a id="try-the-published-alpha-on-windows"></a>
 
-[Step-by-step setup](https://github.com/AlfonsoFR2020/sam-ambient/blob/dev/docs/GETTING_STARTED.md) · [User guide](https://github.com/AlfonsoFR2020/sam-ambient/blob/dev/docs/USER_GUIDE.md) · [Troubleshooting](https://github.com/AlfonsoFR2020/sam-ambient/blob/v0.3.0/docs/TROUBLESHOOTING.md)
+[First-use guide](docs/FIRST_USE.md) · [User guide](https://github.com/AlfonsoFR2020/sam-ambient/blob/dev/docs/USER_GUIDE.md) · [Troubleshooting](https://github.com/AlfonsoFR2020/sam-ambient/blob/v0.3.0/docs/TROUBLESHOOTING.md)
 
 Voice is experimental and needs separately configured speech engines. Existing users should [prepare a verified Memory backup before upgrading](https://github.com/AlfonsoFR2020/sam-ambient/blob/v0.3.0/docs/USER_GUIDE.md#prepare-for-the-memory-schema-3-upgrade). Use disposable data when experimenting.
 
